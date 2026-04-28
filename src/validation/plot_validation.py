@@ -4,7 +4,7 @@ import os
 import matplotlib.pyplot as plt
 
 # Path to the timestamped run folder to plot.
-run_dir = "output/mnar_validation_runs/20260419_000713"
+run_dir = "output/mnar_validation_runs/20260427_102718"
 
 #%%
 mean_diff_dict    = np.load(os.path.join(run_dir, "mean_diff.npy"),    allow_pickle=True).item()
@@ -83,5 +83,26 @@ plt.legend()
 plt.tight_layout()
 plt.savefig(os.path.join(run_dir, "coverage.png"))
 plt.show()
+
+# %%
+# --- Procrustes distance plot ---
+try:
+  procrustes_dict = np.load(os.path.join(run_dir, "procrustes.npy"), allow_pickle=True).item()
+  plt.figure(figsize=(10, 6))
+  for name in method_names:
+    data  = np.array(procrustes_dict[name])
+    means = np.mean(data, axis=0)
+    stds  = np.std(data, axis=0)
+    plt.errorbar(props_missing, means, yerr=stds, marker='o', label=name)
+  plt.xlabel("Fraction of Missing Data", fontsize=12)
+  plt.ylabel("Procrustes Distance (loading geometry)", fontsize=12)
+  plt.title(f"{mechanism_tag} PC Loading Geometry Recovery", fontsize=14)
+  plt.grid(alpha=0.3)
+  plt.legend()
+  plt.tight_layout()
+  plt.savefig(os.path.join(run_dir, "procrustes.png"))
+  plt.show()
+except FileNotFoundError:
+  print("No procrustes.npy found — skipping (old run folder).")
 
 # %%

@@ -53,7 +53,7 @@ The synthetic population is fully observed by construction, providing clean grou
 
 This introduces a structural correlation between \verb|sy_pnum| and \verb|st_met_FeH|, consistent with the well-established giant-planet--metallicity correlation \citep{johnsonGiantPlanetOccurrence2010,gonzalezStellarMetallicityGiant1997}. Luminosity and surface gravity are computed analytically and therefore carry the correlations of their parent parameters (\texttt{st\_rad}, \texttt{st\_mass}, \texttt{st\_teff}) into the covariance structure.
 
-The resulting $15{,}000 \times 9$ matrix provides a rich, physically motivated covariance structure against which imputation methods can be benchmarked.
+The resulting $500 \times 9$ matrix provides a rich, physically motivated covariance structure against which imputation methods can be benchmarked.
 
 \subsection{Physical Bounds}
 
@@ -65,7 +65,7 @@ For the validation studies, bounds will be set to physically motivated ranges fo
 
 \section{Evaluation Metrics}
 
-Two metrics assess imputation quality:
+Four metrics assess imputation quality:
 
 \subsection{Imputation Accuracy: RMSE on Masked Entries}
 
@@ -110,13 +110,31 @@ A well-calibrated imputer draws values that spread around the truth in proportio
 
 The metric is only defined for stochastic methods. For MICE and MissForest the ensemble is the set of $n_{\text{runs}}$ independently sampled imputations; for SWRF-Impute it is the post-burn-in Gibbs chain.
 
+\subsection{Loading Geometry: Procrustes Distance}
+
+Eigenvalue distance quantifies whether the \emph{magnitudes} of variance explained by each principal component are recovered. A complementary question is whether the \emph{directions} of those components are preserved. Two imputed datasets could agree on eigenvalue magnitudes while placing principal components in completely different orientations---eigenvalue distance would pass while the underlying low-dimensional structure is wrong. Procrustes distance is the standard measure of this directional alignment.
+
+Given the loading matrix $\mathbf{V}_{\mathrm{true}} \in \mathbb{R}^{P \times P}$ from PCA on the complete data, and the loading matrix $\mathbf{V}_{\mathrm{imp}} \in \mathbb{R}^{P \times P}$ from PCA on the pooled imputed data (columns are eigenvectors sorted by decreasing eigenvalue), we find the orthogonal rotation $\mathbf{R} \in \mathbb{R}^{P \times P}$ that minimizes the Frobenius distance after alignment:
+
+\begin{equation}
+  \mathbf{R}^* = \arg\min_{\mathbf{R}^{\top}\mathbf{R} = \mathbf{I}} \bigl\|\mathbf{V}_{\mathrm{true}}^{\top} - \mathbf{V}_{\mathrm{imp}}^{\top}\mathbf{R}\bigr\|_F
+\end{equation}
+
+The Procrustes distance is then:
+
+\begin{equation}
+  d_{\mathrm{Proc}} = \bigl\|\mathbf{V}_{\mathrm{true}}^{\top} - \mathbf{V}_{\mathrm{imp}}^{\top}\mathbf{R}^*\bigr\|_F
+\end{equation}
+
+$\mathbf{R}^*$ is solved in closed form via the singular value decomposition $\mathbf{V}_{\mathrm{true}}^{\top}\mathbf{V}_{\mathrm{imp}} = \mathbf{U}\boldsymbol{\Sigma}\mathbf{W}^{\top}$, giving $\mathbf{R}^* = \mathbf{W}\mathbf{U}^{\top}$. No normalization by Frobenius norm is applied; this preserves comparability of distances across methods and missingness levels. Sign indeterminacy of PCA loadings is subsumed by the orthogonal alignment: $\mathbf{R}^*$ can encode component-wise sign flips as special cases of orthogonal rotation. A lower Procrustes distance indicates the imputed PCA recovers the same low-dimensional geometric structure as the complete-case PCA.
+
 \section{Validation Methodology}
 
 Across all four missing data mechanisms (MCAR, MAR, MNAR, and RSHM), the validation pipeline is identical except for mask generation.
 
 \subsection{Initialization}
 
-All tests begin with the same setup. Starting from the fully observed synthetic matrix $\mathbf{X} \in \mathbb{R}^{N \times P}$ with $N = 15{,}000$ and $P = 9$, we systematically introduce missingness:
+All tests begin with the same setup. Starting from the fully observed synthetic matrix $\mathbf{X} \in \mathbb{R}^{N \times P}$ with $N = 500$ and $P = 9$, we systematically introduce missingness:
 
 \begin{equation}
   n_{\text{missing}} = \lfloor \text{prop\_missing} \times (N \times P) \rfloor
@@ -134,7 +152,7 @@ The following six algorithms are evaluated identically for all three mechanisms:
   \item \textbf{$k$-Nearest Neighbors (KNN)} - Imputes using the average of the 5 nearest complete neighbors in standardized feature space.
   \item \textbf{MICE} - Multivariate Imputation by Chained Equations with maximum 10 iterations and posterior sampling to introduce stochasticity.
   \item \textbf{MissForest} - Iterative imputation using Random Forest regressors (30 trees, 10 iterations), unweighted.
-  \item \textbf{SWRF-Impute} - The proposed method: weighted stochastic imputation via random forests (30 trees, 10 iterations) with truncated normal sampling.
+  \item \textbf{SWRF-Impute} - The proposed method: weighted stochastic imputation via random forests (30 trees, 15 iterations, burn-in of 10 draws) with truncated normal sampling.
 \end{enumerate}
 
 \subsection{Stochastic Method Handling}
@@ -143,7 +161,7 @@ All stochastic methods (MICE, MissForest, and SWRF-Impute) are evaluated on a po
 
 \begin{enumerate}
   \item \textbf{MICE}: executed $n_{\text{runs}} = 35$ independent times per missingness level, each with a distinct seed drawn from a seeded random generator. The 35 resulting imputed matrices are averaged cell-wise to form the pooled point estimate used for evaluation.
-  \item \textbf{MissForest}: executed $n_{\text{runs}} = 35$ independent times per missingness level, each with a distinct seed, and the 35 imputed matrices are averaged cell-wise. Unlike simple deterministic use of MissForest (single run with a fixed seed), this accounts for the variance introduced by Random Forest bootstrap sampling.
+  \item \textbf{MissForest}: executed $N_{\text{runs,MF}} = 5$ independent times per missingness level, each with a distinct seed, and the 5 imputed matrices are averaged cell-wise. This small ensemble stabilises the pooled mean; MissForest is near-deterministic so a large ensemble is not needed.
   \item \textbf{SWRF-Impute}: a single Gibbs-style chain is run with $n_{\text{iters}} = 15$ iterations and $\text{draws\_per\_iter} = 3$, producing 45 total draws. After discarding a burn-in of $b = 10$ draws, the remaining 35 post-burn-in draws are averaged cell-wise to form the pooled point estimate.
 \end{enumerate}
 
@@ -164,11 +182,11 @@ A single full test consists of:
 The test can be repeated across multiple iterations ($n_{\text{tot}}$ trials) to assess stability. Final performance metrics are averaged across all iterations, producing two result dictionaries indexed by mechanism and missingness level.
 
 \begin{equation}
-  \text{RMSE}_{\text{results}} = \{\text{algorithm} : [\text{RMSE}_{0.1}, \ldots, \text{RMSE}_{0.9}]\}
+  \text{RMSE}_{\text{results}} = \{\text{algorithm} : [\text{RMSE}_{0.1}, \ldots, \text{RMSE}_{0.6}]\}
 \end{equation}
 
 \begin{equation}
-  \text{Eigval}_{\text{results}} = \{\text{algorithm} : [d_{\text{eig},0.1}, \ldots, d_{\text{eig},0.9}]\}
+  \text{Eigval}_{\text{results}} = \{\text{algorithm} : [d_{\text{eig},0.1}, \ldots, d_{\text{eig},0.6}]\}
 \end{equation}
 
 \section{Mask Generation Methods}
@@ -217,7 +235,7 @@ The total number of masked cells is $n_{\text{miss}} \approx \text{prop\_missing
 
 RSHM is a domain-specific missingness mechanism introduced in this work. It simulates the detection-driven selection effects that produce MNAR-structured incompleteness in confirmed exoplanet host star catalogs such as the NASA Exoplanet Archive \texttt{STELLARHOSTS} table. The central physical insight is that the act of detecting a planet around a star is itself a biased selection event whose outcome correlates with the very stellar parameters that would subsequently be measured. Missingness in the resulting catalog is therefore non-ignorable: the probability that a stellar parameter is absent depends on the unobserved values of the stellar parameters themselves \citep{hsuOccurrenceRatesPlanets2019}.
 
-The mechanism is operationalized in five sequential steps. Steps 1--3 construct a per-feature missingness probability matrix $\mathbf{P} \in [0,1]^{N \times P}$, where $P_{ij}$ is the probability that feature $j$ of star $i$ is missing. Step 4 uses $\mathbf{P}$ to select which rows represent non-detected stars and removes them entirely. Step 5 draws the residual cell-level missingness for the surviving rows.
+The mechanism is operationalized in four sequential steps. Steps 1--2 construct a per-feature missingness probability matrix $\mathbf{P} \in [0,1]^{N \times P}$, where $P_{ij}$ is the probability that feature $j$ of star $i$ is missing. Step 3 uses $\mathbf{P}$ to select which rows represent non-detected stars and removes them entirely. Step 4 draws the residual cell-level missingness for the surviving rows.
 
 Two catalog-level features --- \texttt{sy\_pnum} (planet count) and \texttt{sy\_snum} (companion star count) --- are fixed at $P_{ij} = 0$ throughout, since by definition these quantities must be known for a star to appear in the host catalog at all. All other features participate in the missingness model.
 
@@ -225,17 +243,17 @@ Two catalog-level features --- \texttt{sy\_pnum} (planet count) and \texttt{sy\_
 
 Magnitude-limited surveys such as Kepler preferentially include intrinsically luminous stars. Stars fainter than the survey's brightness threshold are systematically underrepresented in the confirmed-host sample and, when they do appear, receive less follow-up characterization \citep{gaidosOBJECTSKEPLERSMIRROR2012}. This is Malmquist bias: it couples the probability of stellar-parameter measurement to the star's luminosity.
 
-A second selection effect operates through photometric noise. The Kepler pipeline detection threshold is set by the combined differential photometric precision ($\sigma_{\mathrm{CDPP}}$) of each target star. Cooler stars are intrinsically more variable and produce higher $\sigma_{\mathrm{CDPP}}$, which raises the minimum detectable transit depth and lowers the effective detection probability for that star \textbf{[CITATION GAP: Howard et al.\ (2012), ``Planet Occurrence Within 0.25 AU of Solar-Type Stars from Kepler,'' ApJS 201(2) --- establishes $\sigma_{\mathrm{CDPP}}$ as the operative detection gate and Teff as a significant predictor of photometric detectability]}. Because $\sigma_{\mathrm{CDPP}}$ is not available in the synthetic population, stellar effective temperature $T_{\mathrm{eff}}$ is used as its proxy: lower $T_{\mathrm{eff}}$ implies higher photometric noise and lower detection probability.
+A second selection effect operates through photometric noise. The Kepler pipeline detection threshold is set by the combined differential photometric precision ($\sigma_{\mathrm{CDPP}}$) of each target star. Hotter stars are intrinsically more variable and produce higher $\sigma_{\mathrm{CDPP}}$ \textbf{[CITATION GAP: Christiansen et al.\ (2012), ``The Derivation, Properties, and Value of Kepler's Combined Differential Photometric Precision,'' ApJS 207(1) --- directly quantifies CDPP dependence on stellar $T_{\mathrm{eff}}$]}, which raises the minimum detectable transit depth and lowers the effective detection probability for that star. Because $\sigma_{\mathrm{CDPP}}$ is not available in the synthetic population, stellar effective temperature $T_{\mathrm{eff}}$ is used as its proxy: higher $T_{\mathrm{eff}}$ implies higher photometric noise and lower detection probability.
 
 Both effects act on all features of a row simultaneously --- if a star's planets are never detected, none of its stellar parameters are characterized --- and are encoded as a row-level additive adjustment:
 \begin{equation}
   P_{ij} \;\leftarrow\; P_{ij}
     + \alpha_{\mathrm{lum}}\,\bigl(-z_{\mathrm{lum},i}\bigr)
-    + \alpha_{\mathrm{teff}}\,\bigl(-z_{\mathrm{teff},i}\bigr),
+    + \alpha_{\mathrm{teff}}\,\bigl(+z_{\mathrm{teff},i}\bigr),
   \qquad j \in \mathcal{J}_{\mathrm{maskable}}
   \label{eq:rshm-step1}
 \end{equation}
-where $z_{\mathrm{lum},i}$ and $z_{\mathrm{teff},i}$ are the $z$-scores of star $i$'s luminosity and effective temperature within the synthetic population, and $\alpha_{\mathrm{lum}}$, $\alpha_{\mathrm{teff}} > 0$ are scaling constants. Stars with below-average luminosity or temperature (negative $z$-scores) receive a positive missingness increment; stars above average receive a negative increment (reduced missingness). The $z$-scores are signed, not absolute, so the adjustment is monotone in the underlying stellar properties.
+where $z_{\mathrm{lum},i}$ and $z_{\mathrm{teff},i}$ are the $z$-scores of star $i$'s luminosity and effective temperature within the synthetic population, and $\alpha_{\mathrm{lum}}$, $\alpha_{\mathrm{teff}} > 0$ are scaling constants. Stars with below-average luminosity or above-average temperature receive a positive missingness increment; stars with above-average luminosity or below-average temperature receive a negative increment (reduced missingness). The $z$-scores are signed, not absolute, so the adjustment is monotone in the underlying stellar properties.
 
 \subsubsection*{Step 2 --- Detection Method: Transit and Radial Velocity Feature Dropout}
 
@@ -252,46 +270,33 @@ Detection favorability for each method is scored per star using $z$-scores of th
   s_{\mathrm{transit},i} &= z_{\mathrm{lum},i} - z_{\mathrm{rad},i} \label{eq:transit-score} \\
   s_{\mathrm{RV},i}      &= z_{\mathrm{lum},i} + z_{\mathrm{met},i} \label{eq:rv-score}
 \end{align}
-A positive score indicates a star well-suited to detection by that method. For such stars, the missingness probabilities of the corresponding feature subset are reduced:
+Detection scores are applied symmetrically: stars favorable to a method have their relevant feature probabilities reduced, while unfavorable stars have them increased, both proportional to the magnitude of the score:
 \begin{align}
-  P_{ij} &\leftarrow P_{ij} - \beta_{\mathrm{transit}}\,\max(0,\, s_{\mathrm{transit},i}),
+  P_{ij} &\leftarrow P_{ij} - \beta_{\mathrm{transit}}\, s_{\mathrm{transit},i},
     \quad j \in \mathcal{J}_{\mathrm{phot}} \label{eq:transit-dropout} \\
-  P_{ij} &\leftarrow P_{ij} - \beta_{\mathrm{RV}}\,\max(0,\, s_{\mathrm{RV},i}),
+  P_{ij} &\leftarrow P_{ij} - \beta_{\mathrm{RV}}\, s_{\mathrm{RV},i},
     \quad j \in \mathcal{J}_{\mathrm{spec}} \label{eq:rv-dropout}
 \end{align}
-where $\mathcal{J}_{\mathrm{phot}} = \{\texttt{st\_teff},\, \texttt{st\_rad},\, \texttt{st\_lum},\, \texttt{st\_logg}\}$ and $\mathcal{J}_{\mathrm{spec}} = \{\texttt{st\_met\_FeH},\, \texttt{st\_teff}\}$ are the photometric and spectroscopic feature subsets respectively. The $\max(0,\,\cdot)$ ensures that only detection-favorable stars benefit; unfavorable stars are unchanged. Steps 1 and 2 together produce a feature probability matrix whose structure encodes the method-specific characterization fingerprint of each star.
+where $\mathcal{J}_{\mathrm{phot}} = \{\texttt{st\_teff},\, \texttt{st\_rad},\, \texttt{st\_lum},\, \texttt{st\_logg}\}$ and $\mathcal{J}_{\mathrm{spec}} = \{\texttt{st\_met\_FeH},\, \texttt{st\_teff}\}$ are the photometric and spectroscopic feature subsets respectively. Steps 1 and 2 together produce a feature probability matrix whose structure encodes the method-specific characterization fingerprint of each star. After Steps 1--2, all entries of $\mathbf{P}$ are clipped to $[0,1]$ and the $\texttt{sy\_pnum}$, $\texttt{sy\_snum}$ columns are reset to zero.
 
-\subsubsection*{Step 3 --- Stellar Age: Uniform Missingness Increase}
+\subsubsection*{Step 3 --- Non-Detection Row Deletion}
 
-Stellar age is the most difficult parameter to constrain regardless of detection method. Isochrone fitting degeneracies, limited gyrochronological calibration at old ages, and the absence of detectable asteroseismic signals for most field stars all contribute to systematically high age-measurement failure rates across all detection modalities. This is reflected in real catalogs: the Hypatia Catalog of exoplanet hosts shows lithium completeness of $\sim$34\%, the lowest of any measured element, consistent with the difficulty of chromospheric-activity and Li-depletion age proxies \textbf{[CITATION GAP: Zammit et al.\ (2024), ``Exoplanet host star classification: multi-objective optimization of incomplete stellar abundance data,'' RASTI 3(1) --- documents real-world feature completion rates 54--73\%, with Li at 34\%]}. A uniform additive increase is applied:
-\begin{equation}
-  P_{i,\,\texttt{age}} \;\leftarrow\; P_{i,\,\texttt{age}} + \delta_{\mathrm{age}},
-  \qquad \forall\, i \label{eq:age-step}
-\end{equation}
-After Steps 1--3, all entries of $\mathbf{P}$ are clipped to $[0,1]$ and the $\texttt{sy\_pnum}$, $\texttt{sy\_snum}$ columns are reset to zero.
-
-\subsubsection*{Step 4 --- Non-Detection Row Deletion}
-
-Stars whose planets would never be detected by transit or RV surveys do not appear in confirmed-host catalogs at all. To simulate this, the $n_{\mathrm{delete}} = \lfloor p_{\mathrm{miss}} \cdot N \rfloor$ stars with the highest row-mean missingness probability are identified and their maskable features are set to NaN:
+Stars whose planets would never be detected by transit or RV surveys do not appear in confirmed-host catalogs at all. To simulate this, the $n_{\mathrm{delete}} = \lfloor p_{\mathrm{miss}} \cdot N \rfloor$ stars with the highest row-mean missingness probability are identified and \emph{physically deleted} from the matrix:
 \begin{equation}
   \bar{P}_i = \frac{1}{|\mathcal{J}_{\mathrm{maskable}}|} \sum_{j \in \mathcal{J}_{\mathrm{maskable}}} P_{ij},
   \qquad \mathcal{D} = \mathrm{argtop}_{n_{\mathrm{delete}}}(\bar{P})
   \label{eq:row-deletion}
 \end{equation}
-\begin{equation}
-  \mathbf{M}_{ij} = 1 \quad \forall\, i \in \mathcal{D},\; j \in \mathcal{J}_{\mathrm{maskable}}
-  \label{eq:deletion-mask}
-\end{equation}
-This step models the physical boundary between stars that are in the confirmed-host catalog (retained rows) and stars that are not (deleted rows) \citep{gaidosOBJECTSKEPLERSMIRROR2012,burkeTERRESTRIALPLANETOCCURRENCE2015}. The coupling of $\bar{P}_i$ to the true values of \texttt{st\_lum}, \texttt{st\_teff}, \texttt{st\_rad}, and \texttt{st\_met\_FeH} makes this deletion non-ignorable (MNAR): the probability of complete non-detection depends on the unobserved stellar properties themselves \citep{hsuOccurrenceRatesPlanets2019}. Unlike the generic MNAR mask (Section~\ref{sec:mask-generation}), the deletion structure here encodes a physically motivated causal model of how survey detection probability is coupled to stellar parameters \textbf{[CITATION GAP: Mirchandani \& Vishwakarma (2025) --- establishes that transit and RV detection probability is jointly determined by luminosity, radius, and metallicity]}.
+Rows in $\mathcal{D}$ are removed entirely; the output matrix has shape $(N - n_{\mathrm{delete}}) \times P$. Because the deleted rows have no ground truth in the surviving matrix, RMSE cannot be computed for this mechanism. This step models the physical boundary between stars that are in the confirmed-host catalog (retained rows) and stars that are not (deleted rows) \citep{gaidosOBJECTSKEPLERSMIRROR2012,burkeTERRESTRIALPLANETOCCURRENCE2015}. The coupling of $\bar{P}_i$ to the true values of \texttt{st\_lum}, \texttt{st\_teff}, \texttt{st\_rad}, and \texttt{st\_met\_FeH} makes this deletion non-ignorable (MNAR): the probability of complete non-detection depends on the unobserved stellar properties themselves \citep{hsuOccurrenceRatesPlanets2019}.
 
-\subsubsection*{Step 5 --- Feature-Level Cell Missingness for Retained Rows}
+\subsubsection*{Step 4 --- Feature-Level Cell Missingness for Retained Rows}
 
-Stars that do appear in the catalog (surviving rows, $i \notin \mathcal{D}$) are still subject to partial missingness: not every stellar parameter is measured for every host. The residual missing-cell budget is:
+Stars that do appear in the catalog (surviving rows, $i \notin \mathcal{D}$) are still subject to partial missingness: not every stellar parameter is measured for every host. The cell budget is drawn from the post-deletion matrix of size $(N - n_{\mathrm{delete}}) \times P$:
 \begin{equation}
-  n_{\mathrm{remaining}} = \max\!\Bigl(0,\;\Bigl\lfloor p_{\mathrm{miss}} \cdot N \cdot P\Bigr\rfloor - n_{\mathrm{delete}} \cdot |\mathcal{J}_{\mathrm{maskable}}|\Bigr)
+  n_{\mathrm{remaining}} = \Bigl\lfloor p_{\mathrm{miss}} \cdot (N - n_{\mathrm{delete}}) \cdot P \Bigr\rfloor
   \label{eq:residual-budget}
 \end{equation}
-These $n_{\mathrm{remaining}}$ cells are drawn without replacement from the eligible (retained row, maskable feature) pairs, with sampling probability proportional to $P_{ij}$ for $i \notin \mathcal{D}$, $j \in \mathcal{J}_{\mathrm{maskable}}$. The $P_{ij}$ weights are normalized to a valid probability distribution before sampling. This preserves the feature-level structure from Steps 1--3: within the surviving catalog rows, photometric parameters are less likely to be missing for transit-favorable stars, spectroscopic parameters are less likely to be missing for RV-favorable stars, and stellar age carries the highest residual missingness uniformly.
+These $n_{\mathrm{remaining}}$ cells are drawn without replacement from the eligible (retained row, maskable feature) pairs, with sampling probability proportional to $P_{ij}$ for $i \notin \mathcal{D}$, $j \in \mathcal{J}_{\mathrm{maskable}}$. The $P_{ij}$ weights are normalized to a valid probability distribution before sampling. This preserves the feature-level structure from Steps 1--2: within the surviving catalog rows, photometric parameters are less likely to be missing for transit-favorable stars and spectroscopic parameters are less likely to be missing for RV-favorable stars.
 
 \subsubsection*{Default Hyperparameters}
 
@@ -305,10 +310,9 @@ These $n_{\mathrm{remaining}}$ cells are drawn without replacement from the elig
     $\alpha_{\mathrm{teff}}$   & 0.20 & Teff noise-proxy scaling (Step 1) \\
     $\beta_{\mathrm{transit}}$ & 0.40 & Transit-method photometric feature reduction (Step 2) \\
     $\beta_{\mathrm{RV}}$      & 0.35 & RV-method spectroscopic feature reduction (Step 2) \\
-    $\delta_{\mathrm{age}}$    & 0.30 & Uniform age-feature missingness boost (Step 3) \\
     \hline
   \end{tabular}
-  \caption{Default hyperparameters for the RSHM mask generator. All five parameters are exposed as keyword arguments and can be swept for sensitivity analysis.}
+  \caption{Default hyperparameters for the RSHM mask generator. All four parameters are exposed as keyword arguments and can be swept for sensitivity analysis.}
   \label{tab:rshm-params}
 \end{table}
 
