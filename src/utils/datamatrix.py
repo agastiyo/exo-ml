@@ -89,7 +89,7 @@ def feature_names(tau=0.7):
 
 def synthetic_stellarhosts(n_stars=500, seed=None):
   rng = np.random.default_rng()
-  if seed:
+  if seed is not None:
     rng = np.random.default_rng(seed=seed)
   
   sy_pnum = rng.poisson(1.5, n_stars) + 1 # Poisson distribution of planets (can't have zero planets since this is a stellar host population)

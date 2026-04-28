@@ -14,7 +14,7 @@ warnings.filterwarnings("ignore")
 # print(f"Complete-case shape: {X_known.shape}")
 
 # Use synthetic stellar host population (fully observed, N=500, P=9)
-X_known, feature_names = DMatrix.synthetic_stellarhosts(n_stars=500)
+X_known, feature_names = DMatrix.synthetic_stellarhosts(n_stars=500, seed=42)
 print(f"Synthetic population shape: {X_known.shape}")
 print(f"Features: {feature_names}")
 
@@ -41,7 +41,7 @@ def MAR_mask(X_known, prop_missing, rng):
   but less extreme rows are not excluded. Exact prop_missing is preserved.
   """
   N, P = X_known.shape
-  n_cells_target = np.floor(prop_missing * N * P)
+  n_cells_target = int(np.floor(prop_missing * N * P))
 
   trigger_idx = rng.integers(0, P)
   trigger = X_known[:, trigger_idx]
@@ -74,6 +74,6 @@ def MAR_mask(X_known, prop_missing, rng):
   return X_masked, mask
 
 #%%
-run_validation(MAR_mask, "mar", X_known, bounds_list, n_tot=1, n_runs=35)
+run_validation(MAR_mask, "mar", X_known, bounds_list, n_tot=1, n_runs=35, seed=42)
 
 # %%

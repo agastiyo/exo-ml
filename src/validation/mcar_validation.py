@@ -14,7 +14,7 @@ warnings.filterwarnings("ignore")
 # print(f"Complete-case shape: {X_known.shape}")
 
 # Use synthetic stellar host population (fully observed, N=500, P=9)
-X_known, feature_names = DMatrix.synthetic_stellarhosts(n_stars=500)
+X_known, feature_names = DMatrix.synthetic_stellarhosts(n_stars=500, seed=42)
 print(f"Synthetic population shape: {X_known.shape}")
 print(f"Features: {feature_names}")
 
@@ -36,13 +36,13 @@ bounds_list = [
 def MCAR_mask(X_known, prop_missing, rng):
   X_masked = X_known.copy()
   n_total  = X_known.size
-  n_missing = np.floor(prop_missing * n_total)
+  n_missing = int(np.floor(prop_missing * n_total))
   flat_idx  = rng.choice(n_total, n_missing, replace=False)
   row_idx, col_idx = np.unravel_index(flat_idx, X_known.shape)
   X_masked[row_idx, col_idx] = np.nan
   return X_masked, np.isnan(X_masked)
 
 #%%
-run_validation(MCAR_mask, "mcar", X_known, bounds_list, n_tot=1, n_runs=35)
+run_validation(MCAR_mask, "mcar", X_known, bounds_list, n_tot=1, n_runs=35, seed=42)
 
 # %%

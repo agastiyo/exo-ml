@@ -7,7 +7,7 @@ import warnings
 warnings.filterwarnings("ignore")
 
 #%%
-X_known, feature_names = DMatrix.synthetic_stellarhosts(n_stars=500)
+X_known, feature_names = DMatrix.synthetic_stellarhosts(n_stars=500, seed=42)
 print(f"Synthetic population shape: {X_known.shape}")
 print(f"Features: {feature_names}")
 
@@ -41,6 +41,9 @@ def RSHM_mask(X_known, prop_missing, rng,
     steps build a per-feature probability matrix, then use it to (a) fully
     delete rows whose planets would never be detected, and (b) draw
     feature-level cell missingness for the surviving rows.
+
+    The total missingness budget (prop_missing * N * P cells) is split:
+    half are removed via row deletion, half via cell masking.
     """
     N, P = X_known.shape
 
@@ -108,17 +111,20 @@ def RSHM_mask(X_known, prop_missing, rng,
     # Stars whose average feature missingness probability is highest are
     # fully masked: their planets would never have been detected by transit
     # or RV surveys, so they do not appear in STELLARHOSTS at all.
-    # n_rows_delete = round(prop_missing * N) so that deleted rows account
-    # for the bulk of the total missing-cell budget.
+    # The total missing-cell budget is split: half via row deletion,
+    # half via cell masking. This avoids the compounding effect of
+    # applying prop_missing independently to both steps.
 
-    n_rows_delete = int(np.floor(prop_missing * N))
+    n_total_budget = int(np.floor(prop_missing * N * P))
+    n_rows_delete = int(np.floor(n_total_budget / (2 * P)))  # half budget as rows
+
     row_avg = P_mat[:, MASKABLE_COLS].mean(axis=1)
 
     # argpartition is O(N) — faster than full sort for large N
     delete_idx = np.argpartition(row_avg, -n_rows_delete)[-n_rows_delete:]
 
     mask = np.zeros((N, P), dtype=bool)
-    
+
     mask = np.delete(mask, delete_idx, axis=0)
     P_mat = np.delete(P_mat, delete_idx, axis=0)
     X_known = np.delete(X_known, delete_idx, axis=0)
@@ -126,17 +132,17 @@ def RSHM_mask(X_known, prop_missing, rng,
 
     # ------------------------------------------------------------------
     # Step 4 — Feature-level cell missingness for retained rows
-    # Draw prop_missing * N * P cells from the surviving rows,
-    # weighted by their per-feature probabilities.
+    # The remaining half of the budget is spent on cell masking
+    # in the surviving rows.
 
-    n_total_target = int(np.floor(prop_missing * N * P))
+    n_cells_target = int(np.floor(n_total_budget / 2))
 
     p_flat = np.clip(P_mat.flatten(), 0.0, None)
     p_flat = p_flat / p_flat.sum()
 
     flat_indices = rng.choice(
         int(N * P),
-        size=n_total_target,
+        size=n_cells_target,
         replace=False,
         p=p_flat
     )
@@ -149,6 +155,6 @@ def RSHM_mask(X_known, prop_missing, rng,
     return X_masked, mask
 
 #%%
-run_validation_rshm(RSHM_mask, X_known, bounds_list, n_tot=1, n_runs=35)
+run_validation_rshm(RSHM_mask, X_known, bounds_list, n_tot=1, n_runs=35, seed=42)
 
 # %%

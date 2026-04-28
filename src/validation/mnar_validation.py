@@ -14,7 +14,7 @@ warnings.filterwarnings("ignore")
 # print(f"Complete-case shape: {X_known.shape}")
 
 # Use synthetic stellar host population (fully observed, N=500, P=9)
-X_known, feature_names = DMatrix.synthetic_stellarhosts(n_stars=500)
+X_known, feature_names = DMatrix.synthetic_stellarhosts(n_stars=500, seed=42)
 print(f"Synthetic population shape: {X_known.shape}")
 print(f"Features: {feature_names}")
 
@@ -57,7 +57,7 @@ def MNAR_mask(X_known, prop_missing, rng):
 
   # Sample which cells to mask, targeting prop_missing fraction of all cells
   total_cells = N * P
-  n_to_mask = np.floor(prop_missing * N * P)
+  n_to_mask = int(np.floor(prop_missing * N * P))
 
   # Draw cells without replacement according to z-score probabilities
   flat_indices = rng.choice(
@@ -76,6 +76,6 @@ def MNAR_mask(X_known, prop_missing, rng):
   return X_masked, mask
 
 #%%
-run_validation(MNAR_mask, "mnar", X_known, bounds_list, n_tot=1, n_runs=35)
+run_validation(MNAR_mask, "mnar", X_known, bounds_list, n_tot=1, n_runs=35, seed=42)
 
 # %%
