@@ -13,7 +13,32 @@
 \tableofcontents
 
 \section{Introduction}
-Intro
+
+\subsection{Stellar Parameters and Planet Occurrence}
+
+The first exoplanets were discovered towards the end of the 20th century \citep{mayorJupitermassCompanionSolartype1995,wolszczanPlanetarySystemMillisecond1992}, and since then, over 6,200 extrasolar planets have been discovered \citep{nasaexoplanetarchiveConfirmedPlanetsTable2019}. Within two years of the initial discovery, \citet{gonzalezStellarMetallicityGiant1997} observed the first four exoplanet host stars (stellarhosts) to be metal-rich and proposed the planet-metallicity correlation. That single observation launched a research program working towards a deceptively complex goal: establishing planet occurrence as a multivariate function of stellarhost parameters.
+
+As of today, the planet-metallicity correlation remains the strongest signal for such a function. The widely accepted accretion disk model of planet formation \citep{pollackFormationGiantPlanets1996} predicted stellar metallicity to be proportional to the likelihood of hosting giant planets, due to the increased abundance of heavy elements facilitating the formation of solid cores necessary for gas giant formation \citep{udryStatisticalPropertiesExoplanets2007,zhuExoplanetStatisticsTheoretical2021a}. This proportionality was later quantified as a power law by \citet{fischerPlanetMetallicityCorrelation2005} using data from over 1,040 stellarhosts, a sharp increase in data since the inception of the field. The same study also found no accretion signature around stellarhosts, implying metallicity was an initial condition of giant exoplanet occurrence, and not vice versa. The power law was further expanded by \citet{johnsonGiantPlanetOccurrence2010}, who found the planet-metallicity correlation persisted across stellar mass, making giant planet occurrence a joint function of metallicity and stellar mass.
+
+The giant planet monolith was not a perfect model, however, and cracks had begun to show in early exoplanet discoveries such as \citet{udryHARPSSearchSouthern2006}, which found a low mass exoplanet orbiting a sub-solar metallicity star, raising concerns on the generality of the planet-metallicity correlation for smaller planets. This was found to be a valid concern by \citet{buchhaveAbundanceSmallExoplanets2012}, who found that planets with radius $<4R_\odot$ occur around stellarhosts with a wide range of metallicities. Such results made it clear that occurrence could not be modelled as a function of stellar metallicity and mass alone.
+
+Small planet occurrence was more clearly linked to stellar effective temperature ($T_{\text{eff}}$) by \citet{howardPLANETOCCURRENCE0252012}. The study found small planets to be $7\times$ more frequent around low $T_{\text{eff}}$ planets, proving metallicity was not the only stellar parameter affecting exoplanet occurrence. Further work by \citet{muldersINCREASEMASSPLANETARY2015,muldersStelLARMASSDEPENDENTDROPPLANET2015} found $M$-dwarfs harboring $3.5\times$ more small planets and $2\times$ fewer large planets than other stellar types. In fact, the work found total exoplanet mass was inversely proportional to stellarhost mass.
+
+Correlations were also found between exoplanet occurrence and stellar rotation \citep{barnesAssessmentRotationRates2001} as well as an inverse relationship with lithium abundance \citep{israelianEnhancedLithiumDepletion2009}. \citet{eggenbergerEffectsRotationMagnetic2010} connected these relationships, suggesting increased magnetic activity in fast rotating stars may deplete lithum. Though a correlation between exoplanet occurrence and rotation/lithium depletion has been observed, the exact nature of the reltionship remains unclear.
+
+Similarly, stellarhosts were also found to be older than the general population \citep{lawsReevaluationSuperLITHIUMrichStar2003,meloAgeStarsHarboring2006} and a weak inverse relationsip between exoplanet occurrence and age was recently found by \citet{sayeedExoplanetOccurrenceRate2025}. The relationship still remains weak, however, as stellar age is one of the more difficult parameters to measure \citep{soderblomAgesStars2010}.
+
+Currently, no universal exoplanet occurrence function exists as either a function of stellar or planetary parameters. However, there are a number of competing frameworks including (1) Kepler-based occurrence density models \citep{fultonCaliforniaKeplerSurveyVII2018}, which use stellar $T_{\text{eff}}$ and mass along with planet radii and orbital periods, (2) $M$-dwarf occurrence models \citep{} which use hierarchal models on $T_{\text{eff}}$, stellar mass, and planetary radius, (3) Giant Planet Metallicity Models \citep{} using metallicity, $T_{\text{eff}}$, stellar mass, planetary mass, and planetary semimajor axis, as well as other models focused on modelling specific exoplanets like habitability-focused models \citep{}. \textbf{[This paragraph is incomplete and needs more citations and needs to be fact checked!]}
+
+All of the contemporary models show that planet occurrence inhabits a high-dimensional stellar and planetary parameter space. \textbf{[Defend the use of only stellar parameters here?]}
+
+\textit{Missing from Vault — notable gap: No paper in the Vault applies PCA directly to stellar chemical abundance or parameter spaces (as opposed to spectra). Reviewers in stellar astrophysics will expect at minimum one citation of the style of Ness et al. (2015) "The Cannon: A data-driven approach to Stellar Label Determination" (ApJ 808, 16) or Price-Jones Bovy (2018) "Blind chemical tagging with APOGEE" (MNRAS 475, 1410). These papers use data-driven spectral models that are conceptually PCA-adjacent and are the closest existing work on finding low-dimensional structure in stellar parameter/abundance spaces.}
+
+\subsection{PCA in Exoplanet and Stellar Astronomy}
+
+\subsection{The Missing Data Problem}
+
+\subsection{Imputation and Astronomy Applications}
 
 \section{Related Work}
 
@@ -69,6 +94,7 @@ After applying this filtering procedure, the data set was reduced to 5,008 rows,
 \end{table*}
 
 \subsection{Synthetic Stellarhost Population}
+\label{subsec:synthetic-population}
 
 The validation studies employ a synthetic stellar host population. The synthetic population is constructed to reflect the distributional properties of real exoplanet host stars while providing a fully observed ground truth matrix with no pre-existing missingness. This allows rigorous evaluation across all four mechanisms (MCAR, MAR, MNAR, RSHM) without the confound of pre-existing real-world missingness in the baseline.
 
@@ -109,7 +135,7 @@ A planet-metallicity coupling is also imposed:
   \verb|st_met_FeH| \leftarrow \verb|st_met_FeH| + 0.2\verb|sy_pnum||\verb|st_met_FeH||
 \end{equation}
 
-This introduces a correlation between \verb|sy_pnum| and \verb|st_met_FeH| that is roughly consistent with the well-established giant-planet--metallicity correlation \citep{johnsonGiantPlanetOccurrence2010,gonzalezStellarMetallicityGiant1997}.
+This introduces a correlation between \verb|sy_pnum| and \verb|st_met_FeH| that is roughly consistent with the well-established giant-planet--metallicity correlation \citep{johnsonGiantPlanetOccurrence2010,gonzalezStellarMetallicityGiant1997}. \textbf{[needs reference: quantitative justification for 0.2 scaling coefficient]}
 
 Luminosity and surface gravity are computed analytically and therefore carry the correlations of their parent parameters (\texttt{st\_rad}, \texttt{st\_mass}, \texttt{st\_teff}) into the covariance structure.
 
@@ -162,6 +188,7 @@ Given the high proportion of missing values in many of the numerical parameters,
 \subsubsection{Imputed PCA}
 
 \subsection{SWRF-Impute}
+\label{sec:swrf}
 
 A dataset of $N$ samples and $P$ features can be represented as the data matrix $\mathbf{X} \in \mathbb{R}^{N \times P}$. $\mathbf{X}$ may contain a number of missing values, represented as \verb|NaN|.
 
@@ -214,7 +241,7 @@ SWRF-Impute quantifies per-row predictive uncertainty using the \textit{intra-fo
 \begin{equation}
   \sigma^{(t,k)}_{p,i} = \text{Std}_{b=1}^{B}\!\left[\hat{f}^{(t)}_{p,b}\!\left(\mathbf{X}^{(t,k)}_{i,-p}\right)\right]
 \end{equation}
-This quantity is always non-zero since different bootstrap samples and random feature subsets always produce some tree disagreement. Importantly, $\sigma^{(t,k)}_{p,i}$ is heteroscedastic: rows in sparse or uncertain regions of feature space receive wider draws than well-constrained rows.
+This quantity is always non-zero since different bootstrap samples and random feature subsets always produce some tree disagreement. \textbf{[needs reference: Wager, Hastie \& Efron (2014); Mentch \& Hooker (2016)]} Importantly, $\sigma^{(t,k)}_{p,i}$ is heteroscedastic: rows in sparse or uncertain regions of feature space receive wider draws than well-constrained rows.
 
 In SWRF-Impute, both a lower and upper truncation point is set. The truncation bounds are the user-defined physical limits $l_p$ and $u_p$. If a bound is absent, the corresponding truncation is removed (i.e.\ $l_p = -\infty$ or $u_p = +\infty$), and the draw degenerates to a half-normal or ordinary normal as appropriate. Truncated normals are a natural choice to allow for bounded stochasticity, and have been used in similar methods \citep{weiGSimpGibbsSampler2018,wangImprovedGSimpFlexible2023}.
 
@@ -246,6 +273,40 @@ The bounds list $(l_p,\, u_p)_{p=1}^{P}$ defines the physical constraints for ea
 \section{Validation}
 
 \subsection{Metrics}
+
+Four metrics assess imputation quality. For stochastic methods, all metrics are evaluated on the pooled mean imputed matrix (cell-wise mean across the ensemble), placing all methods on equal footing consistent with the Rubin's rules approach to multiple imputation.
+
+\subsubsection*{Imputation Accuracy: RMSE on Masked Entries}
+
+\begin{equation}
+  \text{RMSE}_{\text{masked}} = \sqrt{\frac{1}{\sum_{i,j} \mathbf{M}_{i,j}} \sum_{i,j} \mathbf{M}_{i,j} \bigl(\mathbf{X}_{\text{orig},i,j} - \mathbf{X}_{\text{imp},i,j}\bigr)^2}
+\end{equation}
+
+Measures pointwise predictive accuracy on held-out cells only, standardized so that distances are comparable across features with different scales. Lower values indicate better imputation quality.
+
+\subsubsection*{Pattern Preservation: Eigenvalue Spectrum Distance}
+
+\begin{equation}
+  d_{\text{eig}} = \sqrt{\sum_{k=1}^{P} \bigl(\log(\lambda_{\text{true},k} + \epsilon) - \log(\lambda_{\text{imp},k} + \epsilon)\bigr)^2}, \quad \epsilon = 10^{-8}
+\end{equation}
+
+Log-$L^2$ distance between the true and imputed eigenvalue spectra. Measures whether the variance explained by each principal component is recovered. The log scale is appropriate for eigenvalues spanning multiple orders of magnitude and emphasizes relative rather than absolute differences. Lower values indicate better covariance structure preservation.
+
+\subsubsection*{Loading Geometry: Procrustes Distance}
+
+\begin{equation}
+  d_{\mathrm{Proc}} = \min_{\mathbf{R}^{\top}\mathbf{R}=\mathbf{I}} \bigl\|\mathbf{V}_{\mathrm{true}}^{\top} - \mathbf{V}_{\mathrm{imp}}^{\top}\mathbf{R}\bigr\|_F
+\end{equation}
+
+Frobenius distance after optimal orthogonal alignment of the loading matrices $\mathbf{V}_{\mathrm{true}}, \mathbf{V}_{\mathrm{imp}} \in \mathbb{R}^{P \times P}$ (columns are eigenvectors sorted by decreasing eigenvalue). Eigenvalue distance measures whether the right \emph{amounts} of variance are captured; Procrustes distance measures whether the right \emph{directions} are captured. A method could reproduce the eigenvalue spectrum while placing PCs in entirely different orientations---both criteria together confirm the full low-dimensional structure is recovered. The optimal rotation $\mathbf{R}^* = \mathbf{W}\mathbf{U}^{\top}$ (from the SVD $\mathbf{V}_{\mathrm{true}}^{\top}\mathbf{V}_{\mathrm{imp}} = \mathbf{U}\boldsymbol{\Sigma}\mathbf{W}^{\top}$) subsumes sign indeterminacy of PCA loadings. No Frobenius normalization is applied, preserving cross-method comparability. Lower values indicate better recovery of PC loading geometry.
+
+\subsubsection*{Uncertainty Calibration: IQR Coverage (stochastic methods only)}
+
+\begin{equation}
+  C_{\text{IQR}} = \frac{1}{\sum_{i,j} \mathbf{M}_{i,j}} \sum_{i,j} \mathbf{M}_{i,j} \cdot \mathbf{1}\bigl[Q_{25}(i,j) \leq \mathbf{X}_{\text{orig},i,j} \leq Q_{75}(i,j)\bigr]
+\end{equation}
+
+Fraction of masked ground-truth values falling inside the cell-wise interquartile range of the imputation ensemble $\mathcal{E} = \{\mathbf{X}_{\text{imp}}^{(k)}\}_{k=1}^{K}$. A well-calibrated imputer achieves $C_{\text{IQR}} \approx 0.5$; values below $0.5$ indicate over-confident (under-dispersed) draws, values above $0.5$ indicate under-confident (over-dispersed) draws. This metric directly probes SWRF-Impute's claim that its Gibbs-style multi-draw output produces calibrated uncertainty. Only defined for stochastic methods: MICE, kNN$\times$KDE, and SWRF-Impute. MissForest is near-deterministic given a fixed seed and is treated as a point estimator; IQR coverage is not computed for it.
 
 \subsection{Mask Generation}
 
@@ -291,7 +352,7 @@ The total number of masked cells is $n_{\text{miss}} \approx \text{prop\_missing
 
 RSHM is a domain-specific missingness mechanism introduced in this work. It simulates the detection-driven selection effects that produce MNAR-structured incompleteness in confirmed exoplanet host star catalogs such as the NASA Exoplanet Archive \verb|STELLARHOSTS| table. RSHM operates on the insight is that the act of detecting a planet around a star is itself a biased selection event whose outcome correlates with the very stellar parameters that would subsequently be measured. Missingness in the resulting catalog is therefore non-ignorable: the probability that a stellar parameter is absent depends on the unobserved values of the stellar parameters themselves \citep{hsuOccurrenceRatesPlanets2019}.
 
-The mechanism is operationalized in five sequential steps. Steps 1--3 construct a per-feature missingness probability matrix $\mathbf{P} \in [0,1]^{N \times P}$, where $P_{ij}$ is the probability that feature $j$ of star $i$ is missing. Step 4 uses $\mathbf{P}$ to select which rows represent non-detected stars and removes them entirely. Step 5 draws the residual cell-level missingness for the surviving rows.
+The mechanism is operationalized in four sequential steps. Steps 1--2 construct a per-feature missingness probability matrix $\mathbf{P} \in [0,1]^{N \times P}$, where $P_{ij}$ is the probability that feature $j$ of star $i$ is missing. Step 3 uses $\mathbf{P}$ to select which rows represent non-detected stars and removes them entirely. Step 4 draws the residual cell-level missingness for the surviving rows.
 
 \texttt{sy\_pnum} and \texttt{sy\_snum} are fixed at $P_{ij} = 0$ throughout, since by definition these quantities must be known for a star to appear in the host catalog at all. All other features participate in the missingness model.
 
@@ -299,7 +360,7 @@ The mechanism is operationalized in five sequential steps. Steps 1--3 construct 
 
 The first step is to filter stars that may not be detected at all. In magnitude-limited surveys such as Kepler, stars fainter than the survey's brightness threshold are systematically underrepresented. When they do appear, they also receive less follow-up characterization \citep{gaidosOBJECTSKEPLERSMIRROR2012}. This is Malmquist bias: it couples the probability of stellar-parameter measurement to the star's luminosity.
 
-A second selection effect operates through photometric noise. The Kepler pipeline detection threshold is set by the combined differential photometric precision ($\sigma_{\mathrm{CDPP}}$) of each target star \citep{howardPLANETOCCURRENCE0252012}. Hotter stars are intrinsically more variable and produce higher $\sigma_{\mathrm{CDPP}}$, which raises the minimum detectable transit depth and lowers the effective detection probability for that star. Because $\sigma_{\mathrm{CDPP}}$ is not available in the synthetic population, stellar effective temperature $T_{\mathrm{eff}}$ is used as its proxy: higher $T_{\mathrm{eff}}$ implies higher photometric noise and lower detection probability.
+A second selection effect operates through photometric noise. The Kepler pipeline detection threshold is set by the combined differential photometric precision ($\sigma_{\mathrm{CDPP}}$) of each target star \citep{howardPLANETOCCURRENCE0252012}. Hotter stars are intrinsically more variable and produce higher $\sigma_{\mathrm{CDPP}}$ \textbf{[needs reference: Christiansen et al.\ (2012)---directly quantifies CDPP dependence on stellar $T_{\mathrm{eff}}$]}, which raises the minimum detectable transit depth and lowers the effective detection probability for that star. Because $\sigma_{\mathrm{CDPP}}$ is not available in the synthetic population, stellar effective temperature $T_{\mathrm{eff}}$ is used as its proxy: higher $T_{\mathrm{eff}}$ implies higher photometric noise and lower detection probability.
 
 Both effects act on all features of a row simultaneously. Bias against the detection of a star affects the avaliability of all of its features.
 \begin{equation}
@@ -316,7 +377,7 @@ where $z_{\mathrm{lum},i}$ and $z_{\mathrm{teff},i}$ are the signed $z$-scores o
 Transit and radial velocity (RV) surveys together account for the large majority of confirmed exoplanet detections \citep{mirchandaniDetectionBiasesMethodological2025}. Each method introduces systematic biases in which stellar parameters are subsequently characterized, because follow-up observations are designed around the mode of detection:
 
 \begin{itemize}
-  \item \textbf{Transit hosts} require precise photometry of a bright, geometrically favorable star. Transit depth scales as $\delta \propto (R_p/R_\star)^2$, so small stellar radii produce deeper, more detectable transits. Transit-detected hosts therefore tend to be luminous and small, and their \emph{photometric} parameters ($T_{\mathrm{eff}}$, radius, luminosity, and surface gravity) are typically well-measured \citep{burkeTERRESTRIALPLANETOCCURRENCE2015}.
+  \item \textbf{Transit hosts} require precise photometry of a bright, geometrically favorable star. Transit depth scales as $\delta \propto (R_p/R_\star)^2$ \textbf{[needs reference: Seager \& Mall\'{e}n-Ornelas (2003); Winn (2010)]}, so small stellar radii produce deeper, more detectable transits. Transit-detected hosts therefore tend to be luminous and small, and their \emph{photometric} parameters ($T_{\mathrm{eff}}$, radius, luminosity, and surface gravity) are typically well-measured \citep{burkeTERRESTRIALPLANETOCCURRENCE2015}.
 
   \item \textbf{RV hosts} require high-resolution spectroscopy of a bright, spectrally stable star. The planet-metallicity correlation preferentially populates RV target lists with metal-rich stars. RV-detected hosts therefore tend to be luminous and metal-rich, and their \emph{spectroscopic} parameters (metallicity and $T_{\mathrm{eff}}$) are typically well-measured \citep{mirchandaniDetectionBiasesMethodological2025}.
 \end{itemize}
@@ -370,6 +431,86 @@ $\lfloor p_{\mathrm{miss}} \times N-n_{\mathrm{delete}} \times P\Bigr\rfloor$ ce
 \end{table*}
 
 \subsection{Methodology}
+\label{sec:val-methodology}
+
+\subsubsection*{Benchmark Design}
+
+All validation experiments use the fully observed synthetic stellar host population described in \autoref{subsec:synthetic-population} as ground truth. The $N = 500$, $P = 9$ matrix $\mathbf{X}_{\mathrm{true}}$ contains no pre-existing missingness, so evaluation is possible at arbitrary missingness levels and against a known complete-case standard. The population is generated with a fixed seed and held identical across all four mechanisms.
+
+Each mechanism is evaluated across a sweep of six missingness proportions, $p_{\mathrm{miss}} \in \{0.1,\,0.2,\,0.3,\,0.4,\,0.5,\,0.6\}$, and $n_{\mathrm{tot}} = 30$ independent outer repetitions. Each outer repetition draws a fresh mask realization from the master RNG, so the reported mean and standard deviation across repetitions average over both mask-realization noise and, for stochastic methods, imputation stochasticity. Within each repetition and missingness level, every method receives the same masked matrix.
+
+\subsubsection*{Imputation Methods}
+
+Seven methods spanning three methodological families are benchmarked.
+
+\paragraph{Simple baselines.}
+\textbf{Mean} and \textbf{Median} imputation replace each missing cell with the column mean or median of observed values, respectively. These methods ignore all inter-feature correlations and serve as lower-bound references.
+
+\paragraph{Neighborhood-based.}
+\textbf{KNN} ($k = 5$) imputes each missing cell as the mean of the corresponding values in the $k$ most similar rows, measured by NaN-weighted Euclidean distance \citep{troyanskayaMissingValueEstimation2001}. Prior to distance computation, features are standardized column-wise using the observed-value statistics (computed with NaN-aware mean and standard deviation); imputed values are mapped back to the original scale afterward.
+
+\textbf{kNN$\times$KDE} \citep{lalandeNumericalDataImputation2023} is a probabilistic extension in which a softmax-weighted kernel density estimate is formed over the nearest neighbors. For each missing cell, $K = 35$ new values are drawn by sampling a neighbor with probability proportional to its softmax weight and adding Gaussian noise of bandwidth $h = 0.03$. Temperature parameter $\tau = 1/50$ controls the sharpness of the neighbor weighting.
+
+\paragraph{Iterative and MCMC methods.}
+\textbf{MICE} \citep{buurenMiceMultivariateImputation2011} is multiple-imputation-by-chained-equations implemented via scikit-learn's \texttt{IterativeImputer} with \texttt{sample\_posterior=True}, using a Bayesian Ridge regression for each feature in turn.\footnote{Scikit-learn's MICE implementation uses Bayesian Ridge as the default estimator for all variable types, whereas van Buuren (2011) describes using predictive mean matching or logistic regression depending on variable type. The core chaining mechanism and sampling strategy are preserved.} Because each call to \texttt{IterativeImputer} with \texttt{sample\_posterior=True} produces a single draw from the approximate posterior, $K = 35$ independent calls with distinct random seeds are made per experimental cell, yielding a 35-draw ensemble.
+
+\textbf{MissForest} \citep{stekhovenMissForestnonparametricMissingValue2012} is a deterministic iterative imputer implemented via scikit-learn's \texttt{IterativeImputer} with a \texttt{RandomForestRegressor} estimator. Given a fixed random seed the method is near-deterministic, so it is run \emph{once} per experimental cell and treated as a point estimator throughout. IQR coverage is not computed for MissForest.
+
+\textbf{SWRF-Impute} (this work, \autoref{sec:swrf}) is a Gibbs-style Bayesian imputer built on stochastic weighted random forests. The chain runs for $T = 15$ total iterations; the first $T_{\mathrm{burn}} = 10$ are discarded as burn-in. At each post-burn-in iteration, $K_{\mathrm{draw}} = 3$ stochastic draws are taken, yielding $35$ post-burn-in draw matrices. Physical bounds are enforced per feature as truncation limits for the imputation draws: lower bounds of 1 for the integer count features (\texttt{sy\_pnum}, \texttt{sy\_snum}), lower bounds of 0 for all non-negative continuous parameters, no bounds on metallicity, and an upper bound of 13.8~Gyr for stellar age (the age of the Universe).
+
+\subsubsection*{Shared Hyperparameters}
+
+All RF-based methods (MissForest and SWRF-Impute) use identical forest hyperparameters: $B = 30$ trees, maximum depth $d_{\max} = 10$. The iterative convergence budget for both MissForest and MICE is fixed at $\texttt{max\_iter} = 10$ cycles. The ensemble size for all stochastic methods (MICE, kNN$\times$KDE, and SWRF-Impute) is $K = 35$ draws. Full hyperparameter listings are given in \autoref{tab:hp-summary}.
+
+\begin{table}[h]
+  \centering
+  \begin{tabular}{lll}
+    \hline
+    \textbf{Method} & \textbf{Parameter} & \textbf{Value} \\
+    \hline
+    KNN             & neighbors $k$                        & 5 \\
+    \hline
+    kNN$\times$KDE  & bandwidth $h$                        & 0.03 \\
+                    & temperature $\tau$                   & $1/50$ \\
+                    & ensemble draws $K$                   & 35 \\
+    \hline
+    MICE            & EM iterations (\texttt{max\_iter})   & 10 \\
+                    & ensemble draws $K$                   & 35 \\
+    \hline
+    MissForest      & RF trees $B$                         & 30 \\
+                    & max tree depth $d_{\max}$            & 10 \\
+                    & EM iterations (\texttt{max\_iter})   & 10 \\
+                    & runs                                 & 1 (single) \\
+    \hline
+    SWRF-Impute     & RF trees $B$                         & 30 \\
+                    & max tree depth $d_{\max}$            & 10 \\
+                    & total iterations $T$                 & 15 \\
+                    & burn-in $T_{\mathrm{burn}}$          & 10 \\
+                    & draws per iteration $K_{\mathrm{draw}}$ & 3 \\
+                    & post-burn-in draws                   & 35 \\
+    \hline
+  \end{tabular}
+  \caption{Hyperparameters for each imputation method. Mean and Median have no free parameters. All RF-based methods share identical forest settings ($B = 30$, $d_{\max} = 10$). The EM convergence budget (\texttt{max\_iter}) is matched between MissForest and MICE. All three stochastic methods produce ensembles of $K = 35$ draws per experimental cell.}
+  \label{tab:hp-summary}
+\end{table}
+
+\subsubsection*{Stochastic Method Evaluation}
+
+For MICE, kNN$\times$KDE, and SWRF-Impute, a $K = 35$-draw ensemble $\{\mathbf{X}_{\mathrm{imp}}^{(k)}\}_{k=1}^{35}$ is produced per experimental cell. All point-estimate metrics (RMSE, eigenvalue distance, Procrustes distance) are evaluated on the cell-wise pooled mean
+\begin{equation}
+  \bar{\mathbf{X}}_{\mathrm{imp}} = \frac{1}{K} \sum_{k=1}^{K} \mathbf{X}_{\mathrm{imp}}^{(k)},
+\end{equation}
+consistent with Rubin's combining rules for multiple imputation \citep{rubinMultipleImputationNonresponse1987}. IQR coverage is evaluated over the full $K$-draw ensemble. MissForest and the three deterministic baselines (Mean, Median, KNN) are evaluated on their single imputed matrix.
+
+\subsubsection*{RSHM Evaluation Protocol}
+
+The RSHM mechanism uses a shared missingness budget, split 50-50 between row deletion (non-detected stars) and cell masking (incomplete characterization). The total missing-cell count is $n_{\mathrm{total}} = \lfloor p_{\mathrm{miss}} \cdot N \cdot P \rfloor$; half this budget removes $\lfloor n_{\mathrm{total}} / (2P) \rfloor$ entire rows, and the other half masks cells in the surviving rows. This avoids the compounding effect of applying $p_{\mathrm{miss}}$ independently to both steps and keeps the effective missingness fraction linear in the budget parameter. Each imputer therefore operates on an $(N - \lfloor n_{\mathrm{total}} / (2P) \rfloor) \times P$ matrix.
+
+Because the deleted rows have no corresponding ground-truth imputed values, per-cell RMSE and IQR coverage are undefined and are not computed for RSHM. Each method is instead evaluated solely on eigenvalue distance and Procrustes distance, with $\boldsymbol{\lambda}_{\mathrm{true}}$ and $\mathbf{V}_{\mathrm{true}}$ computed from the \emph{full} $N = 500$ population, not from the surviving rows. This is the scientifically relevant benchmark: an imputer must compensate for the structural selection bias introduced by RSHM and recover the covariance geometry of the underlying undetected population, not merely the subset that appears in the catalog.
+
+\subsubsection*{Reproducibility}
+
+All randomness is derived from a single NumPy \texttt{default\_rng} instance initialized with seed~42. Child seeds for the mask function and for each method within each experimental cell are drawn sequentially from the master RNG via \texttt{rng.integers(0, 2\textsuperscript{31})}, keeping the full experimental stream deterministic. The kNN$\times$KDE implementation uses the legacy \texttt{np.random} global API internally; its seed is set via \texttt{np.random.seed} from the master RNG immediately before each call, bringing it under the same reproducibility guarantee as the other methods. The synthetic population is generated with the same seed~42 and is held fixed across all four mechanisms. All experiments are implemented in Python~3 using NumPy~2, SciPy, and scikit-learn.
 
 \section{Results}
 
