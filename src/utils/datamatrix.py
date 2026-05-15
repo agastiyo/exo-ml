@@ -87,6 +87,20 @@ def feature_names(tau=0.7):
   
   return inc_features
 
+# Physical bounds for the 9 synthetic stellar host features.
+# Order matches synthetic_stellarhosts() return: [sy_pnum, sy_snum, st_teff, st_rad, st_mass, st_met_FeH, st_lum, st_logg, st_age]
+BOUNDS_LIST = [
+  (1, None),       # sy_pnum       — definitional: catalog requires ≥1 confirmed planet
+  (1, None),       # sy_snum       — definitional: must have ≥1 star
+  (2000, None),    # st_teff  [K]  — hydrogen burning limit minimum Teff
+  (0.08, None),    # st_rad   [R_sun] — hydrogen burning limit minimum radius
+  (0.08, None),    # st_mass  [M_sun] — hydrogen burning limit minimum mass
+  (None, None),    # st_met_FeH [dex] — no physical hard limit
+  (-4, None),      # st_lum   [log10(L/L_sun)] — HBL minimum luminosity ~10^-4 L_sun
+  (None, 5.44),    # st_logg  [log10 cm/s^2] — HBL ceiling: log10(g_sun*0.072/0.085^2)=5.44; no valid lower bound
+  (0, 13.787),     # st_age   [Gyr] — age of universe (Planck 2018)
+]
+
 def synthetic_stellarhosts(n_stars=500, seed=None):
   rng = np.random.default_rng()
   if seed is not None:
@@ -105,7 +119,8 @@ def synthetic_stellarhosts(n_stars=500, seed=None):
   st_met_FeH = rng.choice(np.load(f"{gaia_dir}/feh.npy"), n_stars) # Metallicity drawn from Gaia in dex
   st_met_FeH = st_met_FeH + np.abs(0.2*sy_pnum*st_met_FeH) # Increase by 20% of its absolute value for each planet
   
-  st_lum = 4*np.pi*((st_rad*696000000)**2)*(5.67e-8)*(st_teff**4) # Luminosity calculated in watts
+  L_sun = 3.828e26  # solar luminosity in watts
+  st_lum = np.log10(4*np.pi*((st_rad*696000000)**2)*(5.67e-8)*(st_teff**4) / L_sun)  # log10(L/L_sun), matching STELLARHOSTS st_lum units
   st_logg = np.log10(2.74e4 * (st_mass / (st_rad**2))) # log surface gravity calculated in log_10(cm/s^2)
   st_age = rng.choice(np.load(f"{gaia_dir}/age.npy"), n_stars) # Age drawn from Gaia in Gyr
   

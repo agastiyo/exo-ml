@@ -8,8 +8,7 @@ def SWRF_Impute(X, bounds_list,n_iters=15,burn_in=10,n_trees=30,max_depth=10,dra
   # bounds_list: list of P tuples (lo, hi), either element may be None
   assert len(bounds_list) == X.shape[1]
 
-  if rng is None:
-    rng = np.random.default_rng()
+  rng = rng or np.random.default_rng()
 
   X = X.copy()
   output = []

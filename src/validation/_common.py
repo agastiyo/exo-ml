@@ -20,10 +20,13 @@ N_RF_TREES = 30
 MAX_DEPTH  = 10
 MAX_ITER   = 10   # EM convergence budget shared by MissForest and MICE
 
+# ---------------------------------------------------------------------------
+# Metric helpers
+
 def RMSE_masked(X_original, X_imputed, mask):
   scaler = StandardScaler().fit(X_original)
-  X_og = scaler.transform(X_original)
-  X_imp = scaler.transform(X_imputed)
+  X_og   = scaler.transform(X_original)
+  X_imp  = scaler.transform(X_imputed)
   return np.sqrt(np.mean((X_og[mask] - X_imp[mask])**2))
 
 def eig_log_l2(true, imp, eps=1e-8):
@@ -66,13 +69,77 @@ def procrustes_dist(true_vecs, imp_vecs):
   R, _ = orthogonal_procrustes(true_vecs.T, imp_vecs.T)
   return np.linalg.norm(true_vecs.T - imp_vecs.T @ R, 'fro')
 
+# ---------------------------------------------------------------------------
+# Standardization helper (used by KNN, MICE, kNNxKDE)
+
+def _standardize(X_masked):
+  col_mean = np.nanmean(X_masked, axis=0)
+  col_std  = np.nanstd(X_masked, axis=0)
+  col_std  = np.where(col_std < 1e-8, 1.0, col_std)
+  return col_mean, col_std, (X_masked - col_mean) / col_std
+
+# ---------------------------------------------------------------------------
+# Imputation method helpers
+
+def _run_mean(X_masked):
+  return SimpleImputer(strategy='mean').fit_transform(X_masked)
+
+def _run_median(X_masked):
+  return SimpleImputer(strategy='median').fit_transform(X_masked)
+
+def _run_knn(X_masked):
+  col_mean, col_std, X_scaled = _standardize(X_masked)
+  return KNNImputer(n_neighbors=5).fit_transform(X_scaled) * col_std + col_mean
+
+def _run_swrf(X_masked, bounds_list, rng):
+  swrf_rng = np.random.default_rng(rng.integers(0, 2**31))
+  X_out    = SWRF_Impute(X_masked, bounds_list, n_trees=N_RF_TREES, max_depth=MAX_DEPTH, rng=swrf_rng)
+  return X_out, np.mean(X_out, axis=0)
+
+def _run_missforest(X_masked, rng):
+  rf_state = int(rng.integers(0, 2**31))
+  rf       = RandomForestRegressor(n_estimators=N_RF_TREES, max_depth=MAX_DEPTH, random_state=rf_state)
+  return IterativeImputer(estimator=rf, max_iter=MAX_ITER, random_state=rf_state).fit_transform(X_masked)
+
+def _run_mice(X_masked, n_runs, rng):
+  col_mean, col_std, X_scaled = _standardize(X_masked)
+  matrices = []
+  for _ in range(n_runs):
+    state = int(rng.integers(0, 2**31))
+    X_std = IterativeImputer(max_iter=MAX_ITER, random_state=state,
+                             sample_posterior=True).fit_transform(X_scaled)
+    matrices.append(X_std * col_std + col_mean)
+  ensemble = np.stack(matrices, axis=0)
+  return ensemble, np.mean(ensemble, axis=0)
+
+def _run_kkde(X_masked, n_draws, rng):
+  col_mean, col_std, X_scaled = _standardize(X_masked)
+  N_r, P_r   = X_masked.shape
+  np.random.seed(int(rng.integers(0, 2**31)))
+  kkde_draws = KNNxKDE(h=0.03, tau=1.0/50.0).impute_samples(X_scaled, nb_draws=n_draws)
+  ensemble   = np.where(
+      np.isnan(X_masked)[np.newaxis, :, :],
+      np.zeros((n_draws, N_r, P_r)),
+      X_masked[np.newaxis, :, :]
+  )
+  if kkde_draws is not None:
+    for (row, col), cell_draws in kkde_draws.items():
+      ensemble[:, row, col] = cell_draws * col_std[col] + col_mean[col]
+  else:
+    print("    WARNING: kNNxKDE returned None (no givers for some pattern) — missing cells set to 0")
+  return ensemble, np.mean(ensemble, axis=0)
+
+# ---------------------------------------------------------------------------
+# Validation harnesses
+
 def run_validation(mask_fn, mechanism_name, X_known, bounds_list,
                    n_tot=10, props_missing=None, n_runs=35, seed=None):
   """
   Run the full imputation validation harness for a given missingness mechanism.
 
-  Saves mean_diff.npy, eigval_dists.npy, and props_missing.npy into a
-  timestamped subfolder under output/<mechanism_name>_validation_runs/.
+  Saves mean_diff.npy, eigval_dists.npy, coverage.npy, procrustes.npy, and
+  props_missing.npy into a timestamped subfolder under
+  output/<mechanism_name>_validation_runs/.
 
   Parameters
   ----------
@@ -90,15 +157,13 @@ def run_validation(mask_fn, mechanism_name, X_known, bounds_list,
 
   Returns
   -------
-  mean_diff_dict, eigval_dists_dict, coverage_dict, props_missing, save_dir
+  mean_diff_dict, eigval_dists_dict, coverage_dict, procrustes_dict, props_missing, save_dir
   """
   if props_missing is None:
     props_missing = np.arange(0.1, 0.7, 0.1)
   props_missing = np.asarray(props_missing)
-  
-  rng = np.random.default_rng()
-  if seed is not None:
-    rng = np.random.default_rng(seed)
+
+  rng = np.random.default_rng(seed)
   eigvals_true, eigvecs_true = PCA.RunPCA(X_known)
 
   mean_diff_dict    = {name: [] for name in METHOD_NAMES}
@@ -116,26 +181,12 @@ def run_validation(mask_fn, mechanism_name, X_known, bounds_list,
     for prop_missing in props_missing:
       print(f"  prop_missing={prop_missing:.2f}")
 
-      # mask_rng is a child of the master rng, used only by mask_fn.
-      # All method seeds are drawn directly from rng, keeping the stream
-      # deterministic and independent of mask-function internals.
-      mask_rng = np.random.default_rng(rng.integers(0, 2**31))
+      mask_rng       = np.random.default_rng(rng.integers(0, 2**31))
       X_masked, mask = mask_fn(X_known, prop_missing, mask_rng)
 
-      # ------------------------------------------------------------------
-      # Deterministic methods — run once
-
-      X_mean   = SimpleImputer(strategy='mean').fit_transform(X_masked)
-      print(f"    Mean Done")
-      X_median = SimpleImputer(strategy='median').fit_transform(X_masked)
-      print(f"    Median Done")
-
-      col_mean = np.nanmean(X_masked, axis=0)
-      col_std  = np.nanstd(X_masked, axis=0)
-      col_std  = np.where(col_std < 1e-8, 1.0, col_std)
-      X_scaled = (X_masked - col_mean) / col_std
-      X_knn    = KNNImputer(n_neighbors=5).fit_transform(X_scaled) * col_std + col_mean
-      print(f"    KNN Done")
+      X_mean   = _run_mean(X_masked);   print("    Mean Done")
+      X_median = _run_median(X_masked); print("    Median Done")
+      X_knn    = _run_knn(X_masked);    print("    KNN Done")
 
       for name, X_imp in [("Mean", X_mean), ("Median", X_median), ("KNN", X_knn)]:
         diff_dict[name].append(RMSE_masked(X_known, X_imp, mask))
@@ -143,81 +194,36 @@ def run_validation(mask_fn, mechanism_name, X_known, bounds_list,
         eigvals_dict[name].append(eig_log_l2(eigvals_true, eig))
         proc_dict[name].append(procrustes_dist(eigvecs_true, vecs))
 
-      # ------------------------------------------------------------------
-      # SWRF-Impute — single Gibbs chain; draws are averaged into a pooled matrix.
-      # A child rng is derived from the master so the chain is fully reproducible.
-
-      swrf_rng = np.random.default_rng(rng.integers(0, 2**31))
-      X_out    = SWRF_Impute(X_masked, bounds_list, n_trees=N_RF_TREES, max_depth=MAX_DEPTH, rng=swrf_rng)
-      X_pgi    = np.mean(X_out, axis=0)
-      print(f"    SWRF Done")
-
+      X_out, X_pgi = _run_swrf(X_masked, bounds_list, rng)
+      print("    SWRF Done")
       diff_dict["SWRF-Impute"].append(RMSE_masked(X_known, X_pgi, mask))
       eig, vecs = PCA.RunPCA(X_pgi)
       eigvals_dict["SWRF-Impute"].append(eig_log_l2(eigvals_true, eig))
       proc_dict["SWRF-Impute"].append(procrustes_dist(eigvecs_true, vecs))
       cov_dict["SWRF-Impute"].append(iqr_coverage(X_known, X_out, mask))
 
-      # ------------------------------------------------------------------
-      # MissForest — near-deterministic; run once.
-
-      rf_state = int(rng.integers(0, 2**31))
-      rf  = RandomForestRegressor(n_estimators=N_RF_TREES, max_depth=MAX_DEPTH, random_state=rf_state)
-      X_mf = IterativeImputer(estimator=rf, max_iter=MAX_ITER,
-                              random_state=rf_state).fit_transform(X_masked)
-      print(f"    MissForest Done")
-
+      X_mf = _run_missforest(X_masked, rng)
+      print("    MissForest Done")
       diff_dict["MissForest"].append(RMSE_masked(X_known, X_mf, mask))
       eig, vecs = PCA.RunPCA(X_mf)
       eigvals_dict["MissForest"].append(eig_log_l2(eigvals_true, eig))
       proc_dict["MissForest"].append(procrustes_dist(eigvecs_true, vecs))
 
-      # ------------------------------------------------------------------
-      # MICE — true posterior sampler. Run n_runs times; pool cell-wise for
-      # RMSE and eigval; full ensemble for IQR coverage.
-
-      mice_matrices = []
-      for k in range(n_runs):
-        mice_state = int(rng.integers(0, 2**31))
-        X_mice = IterativeImputer(max_iter=MAX_ITER, random_state=mice_state,
-                                  sample_posterior=True).fit_transform(X_masked)
-        mice_matrices.append(X_mice)
-        print(f"    MICE {k+1}/{n_runs}")
-
-      mice_ensemble = np.stack(mice_matrices, axis=0)
-      X_mice_pooled = np.mean(mice_ensemble, axis=0)
-      diff_dict["MICE"].append(RMSE_masked(X_known, X_mice_pooled, mask))
-      eig, vecs = PCA.RunPCA(X_mice_pooled)
+      mice_ens, X_mice = _run_mice(X_masked, n_runs, rng)
+      print("    MICE Done")
+      diff_dict["MICE"].append(RMSE_masked(X_known, X_mice, mask))
+      eig, vecs = PCA.RunPCA(X_mice)
       eigvals_dict["MICE"].append(eig_log_l2(eigvals_true, eig))
       proc_dict["MICE"].append(procrustes_dist(eigvecs_true, vecs))
-      cov_dict["MICE"].append(iqr_coverage(X_known, mice_ensemble, mask))
+      cov_dict["MICE"].append(iqr_coverage(X_known, mice_ens, mask))
 
-      # ------------------------------------------------------------------
-      # kNNxKDE — single call returns a sparse dict {(row, col): draws[K]}.
-      # Convert to (K, N, P) ensemble: observed cells broadcast from X_masked,
-      # missing cells filled from the draw arrays.
-      # The upstream implementation uses the legacy np.random global API, so we
-      # seed it explicitly here to keep results reproducible across methods.
-
-      N_r, P_r = X_masked.shape
-      np.random.seed(int(rng.integers(0, 2**31)))
-      kkde_draws = KNNxKDE(h=0.03, tau=1.0/50.0).impute_samples(X_masked, nb_draws=N_DRAWS_KKDE)
-      kkde_ensemble = np.where(
-          np.isnan(X_masked)[np.newaxis, :, :],
-          np.zeros((N_DRAWS_KKDE, N_r, P_r)),
-          X_masked[np.newaxis, :, :]
-      )
-      if kkde_draws is not None:
-        for (row, col), cell_draws in kkde_draws.items():
-          kkde_ensemble[:, row, col] = cell_draws
-      X_kkde_pooled = np.mean(kkde_ensemble, axis=0)
-      print(f"    kNNxKDE Done")
-
-      diff_dict["kNNxKDE"].append(RMSE_masked(X_known, X_kkde_pooled, mask))
-      eig, vecs = PCA.RunPCA(X_kkde_pooled)
+      kkde_ens, X_kkde = _run_kkde(X_masked, N_DRAWS_KKDE, rng)
+      print("    kNNxKDE Done")
+      diff_dict["kNNxKDE"].append(RMSE_masked(X_known, X_kkde, mask))
+      eig, vecs = PCA.RunPCA(X_kkde)
       eigvals_dict["kNNxKDE"].append(eig_log_l2(eigvals_true, eig))
       proc_dict["kNNxKDE"].append(procrustes_dist(eigvecs_true, vecs))
-      cov_dict["kNNxKDE"].append(iqr_coverage(X_known, kkde_ensemble, mask))
+      cov_dict["kNNxKDE"].append(iqr_coverage(X_known, kkde_ens, mask))
 
     for name in METHOD_NAMES:
       mean_diff_dict[name].append(diff_dict[name])
@@ -225,9 +231,6 @@ def run_validation(mask_fn, mechanism_name, X_known, bounds_list,
       procrustes_dict[name].append(proc_dict[name])
     for name in STOCHASTIC_METHODS:
       coverage_dict[name].append(cov_dict[name])
-
-  # ------------------------------------------------------------------
-  # Bundle outputs into a timestamped folder
 
   timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
   save_dir  = os.path.join("output", f"{mechanism_name}_validation_runs", timestamp)
@@ -267,17 +270,13 @@ def run_validation_rshm(mask_fn, X_known, bounds_list,
 
   Returns
   -------
-  eigval_dists_dict, props_missing, save_dir
+  eigval_dists_dict, procrustes_dict, props_missing, save_dir
   """
   if props_missing is None:
     props_missing = np.arange(0.1, 0.7, 0.1)
   props_missing = np.asarray(props_missing)
 
-  rng = np.random.default_rng()
-  if seed is not None:
-    rng = np.random.default_rng(seed)
-
-  # True full-population eigenvalues and loading matrix — the targets to recover.
+  rng = np.random.default_rng(seed)
   eigvals_true, eigvecs_true = PCA.RunPCA(X_known)
 
   eigval_dists_dict = {name: [] for name in METHOD_NAMES}
@@ -291,95 +290,45 @@ def run_validation_rshm(mask_fn, X_known, bounds_list,
     for prop_missing in props_missing:
       print(f"  prop_missing={prop_missing:.2f}")
 
-      mask_rng = np.random.default_rng(rng.integers(0, 2**31))
-      # X_masked has shape (N_surviving, P) — row deletion already applied.
-      # mask is unused (no cell-level ground truth for deleted rows).
+      mask_rng    = np.random.default_rng(rng.integers(0, 2**31))
       X_masked, _ = mask_fn(X_known, prop_missing, mask_rng)
 
-      # ------------------------------------------------------------------
-      # Deterministic methods
-
-      X_mean   = SimpleImputer(strategy='mean').fit_transform(X_masked)
-      print(f"    Mean Done")
-      X_median = SimpleImputer(strategy='median').fit_transform(X_masked)
-      print(f"    Median Done")
-
-      col_mean = np.nanmean(X_masked, axis=0)
-      col_std  = np.nanstd(X_masked, axis=0)
-      col_std  = np.where(col_std < 1e-8, 1.0, col_std)
-      X_scaled = (X_masked - col_mean) / col_std
-      X_knn    = KNNImputer(n_neighbors=5).fit_transform(X_scaled) * col_std + col_mean
-      print(f"    KNN Done")
+      X_mean   = _run_mean(X_masked);   print("    Mean Done")
+      X_median = _run_median(X_masked); print("    Median Done")
+      X_knn    = _run_knn(X_masked);    print("    KNN Done")
 
       for name, X_imp in [("Mean", X_mean), ("Median", X_median), ("KNN", X_knn)]:
         eig, vecs = PCA.RunPCA(X_imp)
         eigvals_dict[name].append(eig_log_l2(eigvals_true, eig))
         proc_dict[name].append(procrustes_dist(eigvecs_true, vecs))
 
-      # ------------------------------------------------------------------
-      # SWRF-Impute
-
-      swrf_rng = np.random.default_rng(rng.integers(0, 2**31))
-      X_out    = SWRF_Impute(X_masked, bounds_list, n_trees=N_RF_TREES, max_depth=MAX_DEPTH, rng=swrf_rng)
-      X_pgi    = np.mean(X_out, axis=0)
-      print(f"    SWRF Done")
+      _, X_pgi = _run_swrf(X_masked, bounds_list, rng)
+      print("    SWRF Done")
       eig, vecs = PCA.RunPCA(X_pgi)
       eigvals_dict["SWRF-Impute"].append(eig_log_l2(eigvals_true, eig))
       proc_dict["SWRF-Impute"].append(procrustes_dist(eigvecs_true, vecs))
 
-      # ------------------------------------------------------------------
-      # MissForest — near-deterministic; run once.
-
-      rf_state = int(rng.integers(0, 2**31))
-      rf  = RandomForestRegressor(n_estimators=N_RF_TREES, max_depth=MAX_DEPTH, random_state=rf_state)
-      X_mf = IterativeImputer(estimator=rf, max_iter=MAX_ITER,
-                              random_state=rf_state).fit_transform(X_masked)
-      print(f"    MissForest Done")
+      X_mf = _run_missforest(X_masked, rng)
+      print("    MissForest Done")
       eig, vecs = PCA.RunPCA(X_mf)
       eigvals_dict["MissForest"].append(eig_log_l2(eigvals_true, eig))
       proc_dict["MissForest"].append(procrustes_dist(eigvecs_true, vecs))
 
-      # ------------------------------------------------------------------
-      # MICE
-
-      mice_matrices = []
-      for k in range(n_runs):
-        mice_state = int(rng.integers(0, 2**31))
-        X_mice = IterativeImputer(max_iter=MAX_ITER, random_state=mice_state,
-                                  sample_posterior=True).fit_transform(X_masked)
-        mice_matrices.append(X_mice)
-        print(f"    MICE {k+1}/{n_runs}")
-      X_mice_pooled = np.mean(np.stack(mice_matrices, axis=0), axis=0)
-      eig, vecs = PCA.RunPCA(X_mice_pooled)
+      _, X_mice = _run_mice(X_masked, n_runs, rng)
+      print("    MICE Done")
+      eig, vecs = PCA.RunPCA(X_mice)
       eigvals_dict["MICE"].append(eig_log_l2(eigvals_true, eig))
       proc_dict["MICE"].append(procrustes_dist(eigvecs_true, vecs))
 
-      # ------------------------------------------------------------------
-      # kNNxKDE
-
-      N_r, P_r = X_masked.shape
-      np.random.seed(int(rng.integers(0, 2**31)))
-      kkde_draws = KNNxKDE(h=0.03, tau=1.0/50.0).impute_samples(X_masked, nb_draws=N_DRAWS_KKDE)
-      kkde_ensemble = np.where(
-          np.isnan(X_masked)[np.newaxis, :, :],
-          np.zeros((N_DRAWS_KKDE, N_r, P_r)),
-          X_masked[np.newaxis, :, :]
-      )
-      if kkde_draws is not None:
-        for (row, col), cell_draws in kkde_draws.items():
-          kkde_ensemble[:, row, col] = cell_draws
-      X_kkde_pooled = np.mean(kkde_ensemble, axis=0)
-      print(f"    kNNxKDE Done")
-      eig, vecs = PCA.RunPCA(X_kkde_pooled)
+      _, X_kkde = _run_kkde(X_masked, N_DRAWS_KKDE, rng)
+      print("    kNNxKDE Done")
+      eig, vecs = PCA.RunPCA(X_kkde)
       eigvals_dict["kNNxKDE"].append(eig_log_l2(eigvals_true, eig))
       proc_dict["kNNxKDE"].append(procrustes_dist(eigvecs_true, vecs))
 
     for name in METHOD_NAMES:
       eigval_dists_dict[name].append(eigvals_dict[name])
       procrustes_dict[name].append(proc_dict[name])
-
-  # ------------------------------------------------------------------
-  # Bundle outputs — eigval_dists only (no RMSE, no coverage for RSHM)
 
   timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
   save_dir  = os.path.join("output", "rshm_validation_runs", timestamp)
