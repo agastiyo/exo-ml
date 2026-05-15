@@ -34,7 +34,7 @@ The data matrix is $\mathbf{X} \in \mathbb{R}^{N \times P}$ with $N = 500$ synth
     \verb|st_rad|  & Stellar Radius [R$_\odot$] & Gaia DR3 empirical sample \\
     \verb|st_mass| & Stellar Mass [M$_\odot$] & Gaia DR3 empirical sample \\
     \verb|st_met_FeH| & Stellar Metallicity [Fe/H] [dex] & Gaia DR3, planet-count scaled \\
-    \verb|st_lum|  & Stellar Luminosity [W] & Derived: $4\pi R^2 \sigma T_{\text{eff}}^4$ \\
+    \verb|st_lum|  & Stellar Luminosity [$\log_{10}(L_\odot)$] & Derived: $\log_{10}\!\left(4\pi R^2 \sigma T_{\text{eff}}^4 / L_\odot\right)$ \\
     \verb|st_logg| & Stellar Surface Gravity [log$_{10}$(cm/s$^2$)] & Derived: $\log_{10}(g_\odot M/R^2)$ \\
     \verb|st_age|  & Stellar Age [Gyr] & Gaia DR3 empirical sample \\
     \hline
@@ -57,11 +57,42 @@ The resulting $500 \times 9$ matrix provides a rich, physically motivated covari
 
 \subsection{Physical Bounds}
 
-SWRF-Impute is initialized via a bounds list: a sequence of $P$ pairs $(l_p,\, u_p)$ that specify the physically meaningful lower and upper limit for each feature. Either bound may be absent.
+SWRF-Impute accepts a bounds list: a sequence of $P$ pairs $(l_p,\, u_p)$ specifying the physically meaningful range for each feature. Either bound may be absent. Missing values are initialized from $\mathrm{Uniform}(l_p, u_p)$ when both bounds are present, or from the observed column mean (clamped to any present bound) otherwise. During Gibbs sampling, the truncated-normal draw for each feature is clipped to $(l_p, u_p)$; absent bounds leave the corresponding tail unconstrained.
 
-Missing values in feature $p$ are initialized from $\mathrm{Uniform}(l_p, u_p)$ when both bounds are present, and from the observed column mean (clamped to any present bound) otherwise. During Gibbs sampling, the truncated-normal draw for each feature is clipped to $(l_p, u_p)$; absent bounds leave the corresponding tail unconstrained.
+The bounds applied in these validation studies are derived from stellar physics, not from the observed data range. Table~\ref{tab:bounds} lists the bounds for each feature and their physical justification.
 
-For the validation studies, bounds will be set to physically motivated ranges for each stellar parameter (e.g.\ positive-only constraints on mass and radius, temperature limits consistent with main-sequence stars). Features for which no meaningful constraint exists are left unbounded.
+\begin{table}[h]
+  \centering
+  \begin{tabular}{llrrl}
+    \hline
+    \textbf{Feature} & \textbf{Unit} & $l_p$ & $u_p$ & \textbf{Basis} \\
+    \hline
+    \verb|sy_pnum|    & count                   & 1      & ---    & Definitional: $\geq$1 confirmed planet \\
+    \verb|sy_snum|    & count                   & 1      & ---    & Definitional: $\geq$1 star in system \\
+    \verb|st_teff|    & K                       & 2000   & ---    & Hydrogen burning limit min.\ $T_{\rm eff}$ \textbf{[Ref: Kumar 1963; Chabrier \& Baraffe 1997]} \\
+    \verb|st_rad|     & $R_\odot$               & 0.08   & ---    & Hydrogen burning limit min.\ radius \textbf{[Ref: Kumar 1963; Chabrier \& Baraffe 1997]} \\
+    \verb|st_mass|    & $M_\odot$               & 0.08   & ---    & Hydrogen burning limit min.\ mass \textbf{[Ref: Kumar 1963; Chabrier \& Baraffe 1997]} \\
+    \verb|st_met_FeH| & dex                     & ---    & ---    & No physical hard limit \\
+    \verb|st_lum|     & $\log_{10}(L_\odot)$    & $-4$   & ---    & HBL min.\ luminosity ${\sim}10^{-4}\,L_\odot$ \textbf{[Ref: Kumar 1963; Chabrier \& Baraffe 1997]} \\
+    \verb|st_logg|    & $\log_{10}$(cm\,s$^{-2}$) & ---   & 5.44    & HBL ceiling: $\log_{10}(g_\odot \cdot M_{\rm HBL}/R_{\rm HBL}^2) = 5.44$ \textbf{[Ref: Kumar 1963; Chabrier \& Baraffe 1997]} \\
+    \verb|st_age|     & Gyr                     & 0      & 13.787 & Age of the Universe \textbf{[Ref: Planck Collaboration 2020, A\&A 641 A6]} \\
+    \hline
+  \end{tabular}
+  \caption{Physical bounds applied to SWRF-Impute for each feature in the stellar host validation. Dashes indicate no constraint on that side. All bounds are derived from fundamental stellar physics or cosmology, not from the observed data range.}
+  \label{tab:bounds}
+\end{table}
+
+The lower bounds on \verb|st_teff|, \verb|st_rad|, \verb|st_mass|, and \verb|st_lum| are set at the hydrogen burning limit (HBL): the minimum conditions under which a self-gravitating gas sphere sustains stable hydrogen fusion \textbf{[Ref: Kumar 1963; Chabrier \& Baraffe 1997]}. Below this threshold, objects are brown dwarfs rather than stellar hosts. The HBL corresponds to approximately $0.072$--$0.08\,M_\odot$, minimum radius ${\approx}\,0.08\,R_\odot$, minimum $T_{\rm eff} \approx 2000\,\mathrm{K}$, and minimum luminosity ${\approx}\,10^{-4}\,L_\odot$ \textbf{[Ref: Kumar 1963; Chabrier \& Baraffe 1997]}.
+
+The upper bound on \verb|st_logg| follows directly from the HBL. At the minimum stellar mass, surface gravity reaches its maximum over all hydrogen-fusing stars:
+\begin{equation}
+  \log_{10}(g_{\rm HBL}) = \log_{10}\!\left(g_\odot \cdot \frac{M_{\rm HBL}}{R_{\rm HBL}^2}\right) = \log_{10}\!\left(2.74\times10^4 \times \frac{0.072}{0.085^2}\right) = 5.44
+\end{equation}
+No hydrogen-fusing star can exceed this surface gravity \textbf{[Ref: Kumar 1963; Chabrier \& Baraffe 1997]}. No lower bound is imposed: giant and supergiant stellar hosts can have $\log_{10}(g)$ well below zero, and some confirmed hosts do.
+
+Iron abundance (\verb|st_met_FeH|, [Fe/H]) is left fully unbounded. Measured on a logarithmic scale, [Fe/H] has no physical floor (metal-free Population~III stars approach $[\mathrm{Fe/H}] \to -\infty$) and no well-defined ceiling; imposing a data-derived constraint would be arbitrary.
+
+The upper bound on \verb|st_age| is the age of the Universe as determined from the Planck satellite: $13.787\,\mathrm{Gyr}$ \textbf{[Ref: Planck Collaboration 2020, A\&A 641 A6]}. No star can be older than the Universe; entries in the NASA \textit{STELLARHOSTS} catalog exceeding this value are measurement artifacts.
 
 \section{Evaluation Metrics}
 
@@ -144,13 +175,14 @@ where $\text{prop\_missing}$ ranges from $0.1$ (10\%) to $0.6$ (60\%) in increme
 
 \subsection{Imputation Algorithm Comparison}
 
-The following six algorithms are evaluated identically for all three mechanisms:
+The following seven algorithms are evaluated identically for all three mechanisms:
 
 \begin{enumerate}
   \item \textbf{Mean Imputation} - Replaces missing values with the mean of observed values in each feature.
   \item \textbf{Median Imputation} - Replaces missing values with the median of observed values in each feature.
-  \item \textbf{$k$-Nearest Neighbors (KNN)} - Imputes using the average of the 5 nearest complete neighbors in standardized feature space.
-  \item \textbf{MICE} - Multivariate Imputation by Chained Equations with maximum 10 iterations and posterior sampling to introduce stochasticity.
+  \item \textbf{$k$-Nearest Neighbors (KNN)} - Imputes using the average of the 5 nearest complete neighbors in standardized feature space. Features are standardized before distance computation and unstandardized afterward.
+  \item \textbf{kNN$\times$KDE} - Probabilistic KNN extension using a softmax-weighted kernel density estimate ($h = 0.03$, $\tau = 1/50$). Features are standardized before imputation so that $h$ represents a uniform ${\approx}3\%$ of one standard deviation across all features; draws are unstandardized afterward.
+  \item \textbf{MICE} - Multivariate Imputation by Chained Equations with maximum 10 iterations and posterior sampling to introduce stochasticity. Features are standardized column-wise (observed-value statistics) before each call and unstandardized afterward.
   \item \textbf{MissForest} - Iterative imputation using Random Forest regressors (30 trees, 10 iterations), unweighted.
   \item \textbf{SWRF-Impute} - The proposed method: weighted stochastic imputation via random forests (30 trees, 15 iterations, burn-in of 10 draws) with truncated normal sampling.
 \end{enumerate}
@@ -225,17 +257,17 @@ In MNAR data, the probability that a value is missing depends on the unobserved 
 \begin{enumerate}
   \item \textbf{Compute per-cell z-scores}: For each feature $j \in \{1, \ldots, P\}$, compute $z_{ij} = (x_{ij} - \mu_j) / \sigma_j$ for all $i$, and take the absolute value: $|z_{ij}|$.
   \item \textbf{Assign missing probabilities}: For each cell $(i,j)$, assign missing probability $p_{ij} = |z_{ij}|^2 / \sum_{i,j} |z_{ij}|^2$ (normalized over all cells). The quadratic dependence emphasizes extreme values.
-  \item \textbf{Stochastically sample missing cells}: Draw $n_{\text{miss}} = \max\bigl(1,\; \text{round}(\text{prop\_missing} \times N \times P)\bigr)$ cells without replacement according to their probabilities $p_{ij}$. Set these cells to NaN.
+  \item \textbf{Stochastically sample missing cells}: Draw $n_{\text{missing}} = \lfloor p_{\mathrm{miss}} \times N \times P \rfloor$ cells without replacement according to their probabilities $p_{ij}$. Set these cells to NaN.
 \end{enumerate}
 
-The total number of masked cells is $n_{\text{miss}} \approx \text{prop\_missing} \times N \times P$, matching the global target proportion. Because missingness across all cells is driven by the unobserved values themselves (via the z-score weighting), the mechanism is non-ignorable (MNAR): no subset of the remaining observed data can fully explain which entries are absent. The stochastic sampling ensures that mask generation varies between runs, providing a more realistic and stable evaluation across different random seeds.
+The total number of masked cells is $n_{\text{missing}} = \lfloor p_{\mathrm{miss}} \times N \times P \rfloor$, matching the global target proportion. Because missingness across all cells is driven by the unobserved values themselves (via the z-score weighting), the mechanism is non-ignorable (MNAR): no subset of the remaining observed data can fully explain which entries are absent. The stochastic sampling ensures that mask generation varies between runs, providing a more realistic and stable evaluation across different random seeds.
 
 \subsection{Realistic Stellar Host Missingness (RSHM)}
 \label{sec:rshm}
 
 RSHM is a domain-specific missingness mechanism introduced in this work. It simulates the detection-driven selection effects that produce MNAR-structured incompleteness in confirmed exoplanet host star catalogs such as the NASA Exoplanet Archive \texttt{STELLARHOSTS} table. The central physical insight is that the act of detecting a planet around a star is itself a biased selection event whose outcome correlates with the very stellar parameters that would subsequently be measured. Missingness in the resulting catalog is therefore non-ignorable: the probability that a stellar parameter is absent depends on the unobserved values of the stellar parameters themselves \citep{hsuOccurrenceRatesPlanets2019}.
 
-The mechanism is operationalized in four sequential steps. Steps 1--2 construct a per-feature missingness probability matrix $\mathbf{P} \in [0,1]^{N \times P}$, where $P_{ij}$ is the probability that feature $j$ of star $i$ is missing. Step 3 uses $\mathbf{P}$ to select which rows represent non-detected stars and removes them entirely. Step 4 draws the residual cell-level missingness for the surviving rows.
+The mechanism is operationalized in four sequential steps. Steps 1--2 construct a per-feature missingness probability matrix $\mathbf{P} \in \mathbb{R}^{N \times P}$, initialized uniformly at $P_{ij} = 0.5$ for all maskable features, where $P_{ij}$ encodes the relative probability that feature $j$ of star $i$ is missing. Step 3 uses $\mathbf{P}$ to select which rows represent non-detected stars and removes them entirely. Step 4 draws the residual cell-level missingness for the surviving rows.
 
 Two catalog-level features --- \texttt{sy\_pnum} (planet count) and \texttt{sy\_snum} (companion star count) --- are fixed at $P_{ij} = 0$ throughout, since by definition these quantities must be known for a star to appear in the host catalog at all. All other features participate in the missingness model.
 
@@ -277,11 +309,11 @@ Detection scores are applied symmetrically: stars favorable to a method have the
   P_{ij} &\leftarrow P_{ij} - \beta_{\mathrm{RV}}\, s_{\mathrm{RV},i},
     \quad j \in \mathcal{J}_{\mathrm{spec}} \label{eq:rv-dropout}
 \end{align}
-where $\mathcal{J}_{\mathrm{phot}} = \{\texttt{st\_teff},\, \texttt{st\_rad},\, \texttt{st\_lum},\, \texttt{st\_logg}\}$ and $\mathcal{J}_{\mathrm{spec}} = \{\texttt{st\_met\_FeH},\, \texttt{st\_teff}\}$ are the photometric and spectroscopic feature subsets respectively. Steps 1 and 2 together produce a feature probability matrix whose structure encodes the method-specific characterization fingerprint of each star. After Steps 1--2, all entries of $\mathbf{P}$ are clipped to $[0,1]$ and the $\texttt{sy\_pnum}$, $\texttt{sy\_snum}$ columns are reset to zero.
+where $\mathcal{J}_{\mathrm{phot}} = \{\texttt{st\_teff},\, \texttt{st\_rad},\, \texttt{st\_lum},\, \texttt{st\_logg}\}$ and $\mathcal{J}_{\mathrm{spec}} = \{\texttt{st\_met\_FeH},\, \texttt{st\_teff}\}$ are the photometric and spectroscopic feature subsets respectively. Steps 1 and 2 together produce a feature probability matrix whose structure encodes the method-specific characterization fingerprint of each star.
 
 \subsubsection*{Step 3 --- Non-Detection Row Deletion}
 
-Stars whose planets would never be detected by transit or RV surveys do not appear in confirmed-host catalogs at all. To simulate this, the $n_{\mathrm{delete}} = \lfloor p_{\mathrm{miss}} \cdot N \rfloor$ stars with the highest row-mean missingness probability are identified and \emph{physically deleted} from the matrix:
+Stars whose planets would never be detected by transit or RV surveys do not appear in confirmed-host catalogs at all. The total missing-cell budget is $n_{\mathrm{total}} = \lfloor p_{\mathrm{miss}} \cdot N \cdot P \rfloor$. Half of this budget is allocated to row deletion: $n_{\mathrm{delete}} = \lfloor n_{\mathrm{total}} / (2P) \rfloor$ stars with the highest row-mean missingness probability are identified and \emph{physically deleted} from the matrix:
 \begin{equation}
   \bar{P}_i = \frac{1}{|\mathcal{J}_{\mathrm{maskable}}|} \sum_{j \in \mathcal{J}_{\mathrm{maskable}}} P_{ij},
   \qquad \mathcal{D} = \mathrm{argtop}_{n_{\mathrm{delete}}}(\bar{P})
@@ -293,7 +325,7 @@ Rows in $\mathcal{D}$ are removed entirely; the output matrix has shape $(N - n_
 
 Stars that do appear in the catalog (surviving rows, $i \notin \mathcal{D}$) are still subject to partial missingness: not every stellar parameter is measured for every host. The cell budget is drawn from the post-deletion matrix of size $(N - n_{\mathrm{delete}}) \times P$:
 \begin{equation}
-  n_{\mathrm{remaining}} = \Bigl\lfloor p_{\mathrm{miss}} \cdot (N - n_{\mathrm{delete}}) \cdot P \Bigr\rfloor
+  n_{\mathrm{remaining}} = \Bigl\lfloor n_{\mathrm{total}} / 2 \Bigr\rfloor
   \label{eq:residual-budget}
 \end{equation}
 These $n_{\mathrm{remaining}}$ cells are drawn without replacement from the eligible (retained row, maskable feature) pairs, with sampling probability proportional to $P_{ij}$ for $i \notin \mathcal{D}$, $j \in \mathcal{J}_{\mathrm{maskable}}$. The $P_{ij}$ weights are normalized to a valid probability distribution before sampling. This preserves the feature-level structure from Steps 1--2: within the surviving catalog rows, photometric parameters are less likely to be missing for transit-favorable stars and spectroscopic parameters are less likely to be missing for RV-favorable stars.

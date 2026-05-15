@@ -16,38 +16,93 @@
 
 \subsection{Stellar Parameters and Planet Occurrence}
 
-The first exoplanets were discovered towards the end of the 20th century \citep{mayorJupitermassCompanionSolartype1995,wolszczanPlanetarySystemMillisecond1992}, and since then, over 6,200 extrasolar planets have been discovered \citep{nasaexoplanetarchiveConfirmedPlanetsTable2019}. Within two years of the initial discovery, \citet{gonzalezStellarMetallicityGiant1997} observed the first four exoplanet host stars (stellarhosts) to be metal-rich and proposed the planet-metallicity correlation. That single observation launched a research program working towards a deceptively complex goal: establishing planet occurrence as a multivariate function of stellarhost parameters.
+The first exoplanets were discovered towards the end of the 20th century \citep{mayorJupitermassCompanionSolartype1995,wolszczanPlanetarySystemMillisecond1992}, and since then, over 6,200 extrasolar planets have been discovered orbiting over 5,000 exoplanet host stars (stellarhosts) \citep{nasaexoplanetarchiveConfirmedPlanetsTable2019}. Within two years of the initial discovery, \citet{gonzalezStellarMetallicityGiant1997} observed the first four stellarhosts to be metal-rich and proposed the planet-metallicity correlation. That single observation launched a research program working towards a deceptively complex goal: establishing planet occurrence as a multivariate function of stellarhost parameters \citep{udryStatisticalPropertiesExoplanets2007,winnOccurrenceArchitectureExoplanetary2015,zhuExoplanetStatisticsTheoretical2021a}.
 
-As of today, the planet-metallicity correlation remains the strongest signal for such a function. The widely accepted accretion disk model of planet formation \citep{pollackFormationGiantPlanets1996} predicted stellar metallicity to be proportional to the likelihood of hosting giant planets, due to the increased abundance of heavy elements facilitating the formation of solid cores necessary for gas giant formation \citep{udryStatisticalPropertiesExoplanets2007,zhuExoplanetStatisticsTheoretical2021a}. This proportionality was later quantified as a power law by \citet{fischerPlanetMetallicityCorrelation2005} using data from over 1,040 stellarhosts, a sharp increase in data since the inception of the field. The same study also found no accretion signature around stellarhosts, implying metallicity was an initial condition of giant exoplanet occurrence, and not vice versa. The power law was further expanded by \citet{johnsonGiantPlanetOccurrence2010}, who found the planet-metallicity correlation persisted across stellar mass, making giant planet occurrence a joint function of metallicity and stellar mass.
+As of today, the planet-metallicity correlation remains the strongest signal for such a function \citep{winnOccurrenceArchitectureExoplanetary2015,zhuExoplanetStatisticsTheoretical2021a}. The widely accepted accretion disk model of planet formation \citep{pollackFormationGiantPlanets1996} predicted stellar metallicity to be proportional to the likelihood of hosting giant planets, due to the increased abundance of heavy elements facilitating the formation of solid cores necessary for gas giant formation \citep{udryStatisticalPropertiesExoplanets2007,zhuExoplanetStatisticsTheoretical2021a}. This proportionality was later quantified as a power law by \citet{fischerPlanetMetallicityCorrelation2005} using data from over 1,040 stellarhosts, a sharp increase in data since the inception of the field. The same study also found no accretion signature around stellarhosts, implying metallicity was an initial condition of giant exoplanet occurrence, and not vice versa. The power law was further expanded by \citet{johnsonGiantPlanetOccurrence2010}, who found the planet-metallicity correlation persisted across stellar mass, making giant planet occurrence a joint function of metallicity and stellar mass.
 
 The giant planet monolith was not a perfect model, however, and cracks had begun to show in early exoplanet discoveries such as \citet{udryHARPSSearchSouthern2006}, which found a low mass exoplanet orbiting a sub-solar metallicity star, raising concerns on the generality of the planet-metallicity correlation for smaller planets. This was found to be a valid concern by \citet{buchhaveAbundanceSmallExoplanets2012}, who found that planets with radius $<4R_\odot$ occur around stellarhosts with a wide range of metallicities. Such results made it clear that occurrence could not be modelled as a function of stellar metallicity and mass alone.
 
 Small planet occurrence was more clearly linked to stellar effective temperature ($T_{\text{eff}}$) by \citet{howardPLANETOCCURRENCE0252012}. The study found small planets to be $7\times$ more frequent around low $T_{\text{eff}}$ planets, proving metallicity was not the only stellar parameter affecting exoplanet occurrence. Further work by \citet{muldersINCREASEMASSPLANETARY2015,muldersStelLARMASSDEPENDENTDROPPLANET2015} found $M$-dwarfs harboring $3.5\times$ more small planets and $2\times$ fewer large planets than other stellar types. In fact, the work found total exoplanet mass was inversely proportional to stellarhost mass.
 
-Correlations were also found between exoplanet occurrence and stellar rotation \citep{barnesAssessmentRotationRates2001} as well as an inverse relationship with lithium abundance \citep{israelianEnhancedLithiumDepletion2009}. \citet{eggenbergerEffectsRotationMagnetic2010} connected these relationships, suggesting increased magnetic activity in fast rotating stars may deplete lithum. Though a correlation between exoplanet occurrence and rotation/lithium depletion has been observed, the exact nature of the reltionship remains unclear.
+Beyond metallicity, temperature, and mass, weaker correlations have been identified with other stellar properties. Sun-like planet hosts exhibit enhanced lithium depletion relative to comparison stars \citep{israelianEnhancedLithiumDepletion2009}, plausibly reflecting rotation-driven mixing in stellar interiors \citep{eggenbergerEffectsRotationMagnetic2010}, though the physical mechanism remains debated. Stellar age provides a temporal dimension to planet occurrence: a weak inverse relationship has been identified for low-mass, metal-rich stars \citep{sayeedExoplanetOccurrenceRate2025}, though the signal is marginal due in part to the inherent difficulty of measuring precise stellar ages \citep{soderblomAgesStars2010}.
 
-Similarly, stellarhosts were also found to be older than the general population \citep{lawsReevaluationSuperLITHIUMrichStar2003,meloAgeStarsHarboring2006} and a weak inverse relationsip between exoplanet occurrence and age was recently found by \citet{sayeedExoplanetOccurrenceRate2025}. The relationship still remains weak, however, as stellar age is one of the more difficult parameters to measure \citep{soderblomAgesStars2010}.
+The clearest demonstration that occurrence cannot be captured by any single stellar parameter is the bimodal distribution of planet radii, also known as the radius gap. This gap marks a deficit of planets at $1.5$-$2.0\,R_\oplus$ whose location shifts systematically with stellar mass and effective temperature \citep{fultonCaliforniaKeplerSurveyIII2017,fultonCaliforniaKeplerSurveyVII2018}. The gap is consistent with photoevaporative stripping of planetary atmospheres driven by stellar irradiation, confirming that the planet radius distribution is a joint function of stellar and planetary properties. Contemporary occurrence models reflect this complexity: solar-type surveys use period-radius grids conditioned on stellar $T_{\text{eff}}$ and mass \citep{hsuOccurrenceRatesPlanets2019}; M-dwarf models employ hierarchical frameworks capturing how occurrence scales with spectral type \citep{dressingOCCURRENCEPOTENTIALLYHABITABLE2015,hardegree-ullmanKeplerPlanetOccurrence2019}; giant-planet models center on the metallicity-mass surface \citep{fischerPlanetMetallicityCorrelation2005,johnsonGiantPlanetOccurrence2010}; and habitability-focused work parameterizes occurrence by stellar luminosity and spectral type \citep{kopparapuHABITABLEZONESMAINSEQUENCE2013}. Each model captures a different projection of the full occurrence surface, though there is yet to be a physical model that has examined the full joint distribution of stellar host parameters as a multivariate system.
 
-Currently, no universal exoplanet occurrence function exists as either a function of stellar or planetary parameters. However, there are a number of competing frameworks including (1) Kepler-based occurrence density models \citep{fultonCaliforniaKeplerSurveyVII2018}, which use stellar $T_{\text{eff}}$ and mass along with planet radii and orbital periods, (2) $M$-dwarf occurrence models \citep{} which use hierarchal models on $T_{\text{eff}}$, stellar mass, and planetary radius, (3) Giant Planet Metallicity Models \citep{} using metallicity, $T_{\text{eff}}$, stellar mass, planetary mass, and planetary semimajor axis, as well as other models focused on modelling specific exoplanets like habitability-focused models \citep{}. \textbf{[This paragraph is incomplete and needs more citations and needs to be fact checked!]}
+These results collectively show that planet occurrence inhabits a high-dimensional stellar parameter space \citep{winnOccurrenceArchitectureExoplanetary2015}. A population-level PCA of the full stellarhost parameter space would reveal the low-dimensional manifold on which these stars actually sit. This would provide further insight into whether a coherent locus for stellarhosts exists in the parameter space and which axes of variation matter the most.
 
-All of the contemporary models show that planet occurrence inhabits a high-dimensional stellar and planetary parameter space. \textbf{[Defend the use of only stellar parameters here?]}
+This analysis is intentionally restricted to stellar host parameters. Including planetary parameters would conflate two structurally distinct observational biases: stellar characterization bias (which stellar parameters get measured for a detected host) and planet detection bias (which planets get found around which stars). Treating these together in a single imputation framework would obscure which failures are attributable to which source. The imputation of planetary parameters from the same archive is addressed by \citet{lalandeEstimatingExoplanetMass2024}, and the present work provides the complementary stellar-side foundation. Furthermore, this paper makes no direct occurrence claims. It simply evaluates whether population-level PCA of the stellar host parameter space is preserved or distorted when imputing against the structured missingness prevalent in confirmed-host catalogs.
 
-\textit{Missing from Vault — notable gap: No paper in the Vault applies PCA directly to stellar chemical abundance or parameter spaces (as opposed to spectra). Reviewers in stellar astrophysics will expect at minimum one citation of the style of Ness et al. (2015) "The Cannon: A data-driven approach to Stellar Label Determination" (ApJ 808, 16) or Price-Jones Bovy (2018) "Blind chemical tagging with APOGEE" (MNRAS 475, 1410). These papers use data-driven spectral models that are conceptually PCA-adjacent and are the closest existing work on finding low-dimensional structure in stellar parameter/abundance spaces.}
+Performing this PCA requires first overcoming the substantial missingness in the stellar host catalog. Before addressing that problem, we survey the existing applications of PCA to related astronomical problems, which establish both the method's interpretive power and the motivation for the present work.
 
 \subsection{PCA in Exoplanet and Stellar Astronomy}
 
+PCA has become a standard exploratory tool in exoplanet science \citep{haraStatisticalMethodsExoplanet2023} and across astronomy as a whole \citep{fraix-burnetMultivariateApproachesClassification2015,baronMachineLearningAstronomy2019}. Dimension reduction is a powerful method since most physical systems have been found to be low dimensional \citep{fraix-burnetMultivariateApproachesClassification2015,nessCANNONDATADRIVENAPPROACH2015,davisInsightsSpectralSignatures2017,matchevUnsupervisedMachineLearning2022}.
+
+In the context of RV exoplanet detection \citep{haraStatisticalMethodsExoplanet2023}, \citet{davisInsightsSpectralSignatures2017} analyzed synthetic stellar spectra found a lower limit of only 1-4 principal components required for accurate spectra reconstruction for exoplanet detection. \citet{colliercameronSeparatingPlanetaryReflex2021} extended the analysis to real solar data and found only 6-13 components were necessary for accurate reconstruction. These results justify reducing complex stellar spectra to a small set of summary statistics or \textit{variability indicators} that track stellar activity without being contaminated by true Doppler shifts from orbiting planets. For example, the Scalpels method \citep{colliercameronSeparatingPlanetaryReflex2021} applies PCA to the autocorrelation of cross-correlation functions (CCFs), yielding insensitive indicators that capture rotation and starspot effects. Similarly, \citet{cretignierStellarActivityCorrection2022} use PCA on velocity-shell transformed spectra to preserve line-depth information lost in traditional CCF averaging. These results establish that the space of stellar variability signatures is intrinsically low-dimensional.
+
+The low dimensionality of physical systems can be seen in other fields of exoplanet science as well. In transmission spectroscopy, \citet{matchevUnsupervisedMachineLearning2022} found that PC1 alone captures 96.4\% of spectral variance, and unsupervised clustering in PCA space recovers atmospheric chemistry classes without labels. \citet{ryanDetectingOceansExoplanets2022} showed that PCA can detect ocean glint on exoplanets with as few as two observations, with PC1 explaining $>$70\% of color variance at high inclinations.
+
+Low dimensionality has also been observed directly in stellar parameter and abundance space. \citet{nessCANNONDATADRIVENAPPROACH2015} demonstrated that the full information content of stellar spectra can be compressed into just three labels: $T_{\text{eff}}$, surface gravity, and metallicity. These labels were enough to reconstruct spectra to within 1\% precision. This three-dimensional manifold is precisely the parameter space that exoplanet occurrence models have found most predictive of planet presence \citep{fischerPlanetMetallicityCorrelation2005,johnsonGiantPlanetOccurrence2010,howardPLANETOCCURRENCE0252012}. At the catalog level, multi-element abundance surveys \citep{hinkelStellarAbundancesSolar2014} reveal that stellar chemical composition, though spanning dozens of elemental dimensions, is tightly structured by nucleosynthetic pathways and Galactic chemical evolution \citep{edvardssonChemicalEvolutionGalactic1993,hinkelHostStarsHow2024}. 
+
+Taken together, these results motivate applying PCA directly to the stellarhost parameter dataset as an initial exploratory step. PCA is a linear method, but it is a well-established first pass for identifying dominant axes of variation. If the stellarhost parameter space is approximately linear, as seen in other physical systems \citep{nessCANNONDATADRIVENAPPROACH2015,fraix-burnetMultivariateApproachesClassification2015}, PCA should recover its principal structure.
+
+If stellarhost parameters do occupy a low-dimensional manifold, PCA can provide a useful approximation, with deviations highlighting either unusual stellar populations or observational biases. We emphasize that PCA is used here purely as an exploratory tool, and we make no strong claims about the underlying geometry. Nonlinear extensions such as kernel PCA or manifold learning can be easily applied once a reliable dataset is available.
+
+However, all such applications rely on a common prerequisite: a complete data matrix. This condition is systematically violated in the stellarhost dataset due to nonrandom observational bias. Consequently, a reliable imputation method is required not only to fill missing values, but to preserve the covariance structure and mitigate the impact of these biases. Existing imputation methods are not designed for this problem: they lack physical bounds, per-value uncertainty quantification compatible with downstream PCA, and row-completeness weighting. Sections \ref{sec:related_work} and \ref{sec:data} survey these gaps in detail. Section \ref{subsec:swrf} introduces SWRF-Impute, which is designed to address them jointly.
+
 \subsection{The Missing Data Problem}
+
+Datasets can be conceptualized as having an underlying ground truth in which all values are fully observed. In practice, this ground truth is obscured by missing data, which arises through a process known as a \textit{missingness mechanism}. Formally, missingness in a dataset is not random, but generated by a rule that determines which values are observed and which are not \citep{littleBayesMultipleImputation2002}.
+
+The taxonomy of missingness mechanisms can be divided into three categories: Missing Completely at Random (MCAR), Missing at Random (MAR), and Missing Not at Random (MNAR) \citep{rubinInferenceMissingData1976,littleBayesMultipleImputation2002}. The classification of missingness in a dataset determines both the statistical validity of downstream analyses and the difficulty of recovering the underlying data structure.
+
+In the MCAR regime, values are omitted independently of both observed and unobserved data. As a result, the observed dataset can still be assumed to be an unbiased sample of ground truth. As such, standard analyses remain valid, though less efficient due to reduced data \textbf{[References needed for handling MCAR missingness]}. Under MAR, missingness depends only on observed variables. If ignored, this mechanism can introduce structure into the missingness pattern an potentially distort the covariance of the the dataset. However, statistical analysis remains tractable since the mechanism is, in principle, still observed and can be modeled using available data \textbf{[References needed for handling MAR missingness]}.
+
+The most challenging case is MNAR, in which missingness depends on the unobserved values themselves or on latent variables. In this regime, the missingness mechanism cannot be directly inferred from the observed data, leading to systematic distortions in the covariance structure and bias in parameter estimates. Consequently, recovering the underlying distribution becomes substantially more difficult and typically requires strong modeling assumptions or external information \textbf{[References needed for handling MNAR missingness]}.
+
+The NASA \textit{STELLARHOSTS} dataset (introduced in Section \ref{subsec:stellarhosts_data}) has significant missingness (as shown in \autoref{tab:nan_distribution}), which can be classified as MNAR.
 
 \subsection{Imputation and Astronomy Applications}
 
 \section{Related Work}
+\label{sec:related_work}
 
 \section{Data}
+\label{sec:data}
 
 \subsection{NASA STELLARHOSTS Dataset}
+\label{subsec:stellarhosts_data}
 
 The Stellarhost data set was obtained from the NASA Exoplanet Archive \textit{STELLARHOSTS} table \citep{nasaexoplanetarchivePlanetarySystemsTable2026}\footnote{Accessed on 2026-02-22 at 11:35:01, returning 47,048 rows.}. The set of parameters extracted for this analysis is summarized in \autoref{tab:data_parameters}. The \textit{STELLARHOSTS} table provides stellar parameters for all systems hosting confirmed exoplanets. For systems comprising multiple gravitationally bound stars, only the parameters for the primary star are included. System parameters are denoted with the \verb|sy_| prefix, while stellar parameters are denoted with the \verb|st_| prefix.
-
+\begin{table}[h]
+  \centering
+  \begin{tabular}{ll}
+    \hline
+    \textbf{Parameter} & \textbf{Description} \\
+    \hline
+    \verb|sy_name| & System Name \\
+    \verb|hostname| & Host Name \\
+    \verb|sy_snum| & Number of Stars \\
+    \verb|sy_pnum| & Number of Planets \\
+    \verb|st_refname| & Stellar Parameter Reference \\
+    \verb|st_spectype| & Spectral Type \\
+    \verb|st_teff| & Stellar Effective Temperature [K] \\
+    \verb|st_rad| & Stellar Radius [$R_\odot$] \\
+    \verb|st_mass| & Stellar Mass [$M_\odot$] \\
+    \verb|st_met| & Stellar Metallicity [dex] \\
+    \verb|st_metratio| & Stellar Metallicity Ratio \\
+    \verb|st_lum| & Stellar Luminosity [$\log_{10}{L_\odot}$] \\
+    \verb|st_logg| & Stellar Surface Gravity [$\log_{10}(\text{cm/s}^2)$] \\
+    \verb|st_age| & Stellar Age [Gyr] \\
+    \verb|st_dens| & Stellar Density [g/cm$^3$] \\
+    \verb|st_vsin| & Stellar Rotational Velocity [km/s] \\
+    \verb|st_rotp| & Stellar Rotational Period [days] \\
+    \verb|st_radv| & Systemic Radial Velocity [km/s] \\
+    \hline
+  \end{tabular}
+  \caption{Data parameters collected from the NASA Exoplanet Archive STELLARHOSTS Table. More information can be found at \url{https://exoplanetarchive.ipac.caltech.edu/docs/API_STELLARHOSTS_columns.html}.}
+  \label{tab:data_parameters}
+\end{table}
 
 \subsubsection{Preprocessing}
 
@@ -63,35 +118,6 @@ Because the table includes a separate row for each reference, a host star with m
 \end{enumerate}
 
 After applying this filtering procedure, the data set was reduced to 5,008 rows, with each row representing a unique host star and its most recent, most complete set of stellar parameters. The resulting cleaned data set was then used for PCA on the selected stellar parameters.
-\begin{table*}
-  \centering
-  \begin{tabular}{ll}
-    \hline
-    \textbf{Parameter} & \textbf{Description} \\
-    \hline
-    \verb|sy_name| & System Name \\
-    \verb|hostname| & Host Name \\
-    \verb|sy_snum| & Number of Stars \\
-    \verb|sy_pnum| & Number of Planets \\
-    \verb|st_refname| & Stellar Parameter Reference \\
-    \verb|st_spectype| & Spectral Type \\
-    \verb|st_teff| & Stellar Effective Temperature [K] \\
-    \verb|st_rad| & Stellar Radius [Solar Radius] \\
-    \verb|st_mass| & Stellar Mass [Solar mass] \\
-    \verb|st_met| & Stellar Metallicity [dex] \\
-    \verb|st_metratio| & Stellar Metallicity Ratio \\
-    \verb|st_lum| & Stellar Luminosity [log(Solar)] \\
-    \verb|st_logg| & Stellar Surface Gravity [log10(cm/s$^2$)] \\
-    \verb|st_age| & Stellar Age [Gyr] \\
-    \verb|st_dens| & Stellar Density [g/cm$^3$] \\
-    \verb|st_vsin| & Stellar Rotational Velocity [km/s] \\
-    \verb|st_rotp| & Stellar Rotational Period [days] \\
-    \verb|st_radv| & Systemic Radial Velocity [km/s] \\
-    \hline
-  \end{tabular}
-  \caption{Data parameters collected from the NASA Exoplanet Archive STELLARHOSTS Table. More information can be found at \url{https://exoplanetarchive.ipac.caltech.edu/docs/API_STELLARHOSTS_columns.html}.}
-  \label{tab:data_parameters}
-\end{table*}
 
 \subsection{Synthetic Stellarhost Population}
 \label{subsec:synthetic-population}
@@ -112,7 +138,7 @@ The data matrix is $\mathbf{X} \in \mathbb{R}^{N \times P}$ with $N = 500$ synth
     \verb|st_rad|  & Stellar Radius [R$_\odot$] & Gaia DR3 empirical sample \\
     \verb|st_mass| & Stellar Mass [M$_\odot$] & Gaia DR3 empirical sample \\
     \verb|st_met_FeH| & Stellar Metallicity [Fe/H] [dex] & Gaia DR3, planet-count scaled \\
-    \verb|st_lum|  & Stellar Luminosity [W] & Derived: $4\pi R^2 \sigma T_{\text{eff}}^4$ \\
+    \verb|st_lum|  & Stellar Luminosity [$\log_{10}(L_\odot)$] & Derived: $\log_{10}\!\left(4\pi R^2 \sigma T_{\text{eff}}^4 / L_\odot\right)$ \\
     \verb|st_logg| & Stellar Surface Gravity [log$_{10}$(cm/s$^2$)] & Derived: $\log_{10}(g_\odot M/R^2)$ \\
     \verb|st_age|  & Stellar Age [Gyr] & Gaia DR3 empirical sample \\
     \hline
@@ -154,7 +180,7 @@ To perform PCA, a dataset of $n$ items with $p$ features must be represented as 
 The eigenvalues and eigenvectors of $\mathbf{C}$ are then calculated. The eigenvectors define the directions of maximum variance in the data (i.e., the principal component axes), while the corresponding eigenvalues quantify the variance explained by each component. Analyzing the loadings of each component reveals which original features contribute most strongly to the captured variance, thereby offering insight into the underlying structure of the data.
 
 From the \textit{STELLARHOSTS} table, categorical parameters \verb|sy_name|, \verb|hostname|, \verb|st_refname|, \verb|st_spectype|, and \verb|st_metratio| were excluded from the PCA. The issue arose in choosing which of the remaining numerical parameters to include in the analysis, as some parameters had a high proportion of missing values. \autoref{tab:nan_distribution} shows the distribution of missing values across the numerical parameters, sorted by increasing proportion of NaN values. A number of solutions were considered to address the missing data.
-\begin{table*}
+\begin{table}[h]
   \centering
   \begin{tabular}{lrr}
     \hline
@@ -180,7 +206,7 @@ From the \textit{STELLARHOSTS} table, categorical parameters \verb|sy_name|, \ve
   \end{tabular}
   \caption{Distribution of missing values (NaN counts and percentages) across numerical parameters in the cleaned dataset. Parameters are sorted by increasing proportion of missing values.}
   \label{tab:nan_distribution}
-\end{table*}
+\end{table}
 
 \subsubsection{Complete-Case PCA}
 Given the high proportion of missing values in many of the numerical parameters, a complete case PCA approach was adopted to perform an initial, exploratory analysis. This method involved selecting a subset of the data that contained complete cases for a chosen set of parameters, allowing a trial run of PCA for initial results to be performed without the need for imputation. A NaN limit $\tau$ was defined, and only parameters with a proportion of missing values less than $\tau$ were included in the PCA.
@@ -188,7 +214,7 @@ Given the high proportion of missing values in many of the numerical parameters,
 \subsubsection{Imputed PCA}
 
 \subsection{SWRF-Impute}
-\label{sec:swrf}
+\label{subsec:swrf}
 
 A dataset of $N$ samples and $P$ features can be represented as the data matrix $\mathbf{X} \in \mathbb{R}^{N \times P}$. $\mathbf{X}$ may contain a number of missing values, represented as \verb|NaN|.
 
@@ -241,7 +267,7 @@ SWRF-Impute quantifies per-row predictive uncertainty using the \textit{intra-fo
 \begin{equation}
   \sigma^{(t,k)}_{p,i} = \text{Std}_{b=1}^{B}\!\left[\hat{f}^{(t)}_{p,b}\!\left(\mathbf{X}^{(t,k)}_{i,-p}\right)\right]
 \end{equation}
-This quantity is always non-zero since different bootstrap samples and random feature subsets always produce some tree disagreement. \textbf{[needs reference: Wager, Hastie \& Efron (2014); Mentch \& Hooker (2016)]} Importantly, $\sigma^{(t,k)}_{p,i}$ is heteroscedastic: rows in sparse or uncertain regions of feature space receive wider draws than well-constrained rows.
+This quantity is always non-zero since different bootstrap samples and random feature subsets always produce some tree disagreement \citep{wagerConfidenceIntervalsRandom2014,mentchQuantifyingUncertainty2016}. Importantly, $\sigma^{(t,k)}_{p,i}$ is heteroscedastic: rows in sparse or uncertain regions of feature space receive wider draws than well-constrained rows.
 
 In SWRF-Impute, both a lower and upper truncation point is set. The truncation bounds are the user-defined physical limits $l_p$ and $u_p$. If a bound is absent, the corresponding truncation is removed (i.e.\ $l_p = -\infty$ or $u_p = +\infty$), and the draw degenerates to a half-normal or ordinary normal as appropriate. Truncated normals are a natural choice to allow for bounded stochasticity, and have been used in similar methods \citep{weiGSimpGibbsSampler2018,wangImprovedGSimpFlexible2023}.
 
@@ -310,7 +336,7 @@ Fraction of masked ground-truth values falling inside the cell-wise interquartil
 
 \subsection{Mask Generation}
 
-Each mask generation method took an $N \times P$ matrix and created a boolean mask with a $p_{miss}$ proportion of the values masked in accordance with its missigness mechanism.
+Each mask generation method took an $N \times P$ matrix and created a boolean mask with a $p_{\mathrm{miss}}$ proportion of the values masked in accordance with its missingness mechanism.
 
 \subsubsection{MCAR}
 
@@ -318,7 +344,7 @@ In MCAR data, missing data is completely random. To simulate this for each missi
 
 \begin{enumerate}
   \item Flattening the complete data matrix to a vector of length $N \times P$
-  \item Randomly sampling $n_{\text{missing}} = \lfloor p_{miss} \times N \times P \rfloor$ indices without replacement
+  \item Randomly sampling $n_{\text{missing}} = \lfloor p_{\mathrm{miss}} \times N \times P \rfloor$ indices without replacement
   \item Converting indices back to (row, column) pairs via $\text{unravel\_index}()$
   \item Setting masked entries to NaN to create $\mathbf{X}_{\text{masked}}^{\text{MCAR}}$
 \end{enumerate}
@@ -331,7 +357,7 @@ In MAR data, the probability that a value is missing depends on observed variabl
   \item \textbf{Select trigger feature}: Randomly choose one feature index $f_{\text{trigger}} \in \{1, \ldots, P\}$.
   \item \textbf{Compute row weights}: Standardize the trigger column to z-scores $z_i = (x_{i,f_{\text{trigger}}} - \mu) / \sigma$ and set row weight $w_i = |z_i|$. Normalize so that $\sum_i w_i = 1$.
   \item \textbf{Build eligible cell set}: Let $\mathcal{C} = \{(i, j) : j \neq f_{\text{trigger}},\; i = 1, \ldots, N\}$ be all non-trigger cells. Assign each cell $(i, j) \in \mathcal{C}$ the weight $w_i$ (row weight, shared across all non-trigger columns in that row), then renormalize over all cells.
-  \item \textbf{Sample without replacement}: Draw exactly $n_{\text{missing}} = \lfloor p_{miss}  \times N \times P \rfloor$ cells from $\mathcal{C}$ without replacement according to the cell weights and set them to NaN.
+  \item \textbf{Sample without replacement}: Draw exactly $n_{\text{missing}} = \lfloor p_{\mathrm{miss}} \times N \times P \rfloor$ cells from $\mathcal{C}$ without replacement according to the cell weights and set them to NaN.
 \end{enumerate}
 
 The trigger column remains fully observed. All other columns participate in missingness with per-row probability proportional to $|z_i|$, so the mechanism is ignorable (MAR) given the trigger: an imputer with access to the trigger can in principle model the selection process.
@@ -343,16 +369,16 @@ In MNAR data, the probability that a value is missing depends on the unobserved 
 \begin{enumerate}
   \item \textbf{Compute per-cell z-scores}: For each feature $j \in \{1, \ldots, P\}$, compute $z_{ij} = (x_{ij} - \mu_j) / \sigma_j$ for all $i$, and take the absolute value: $|z_{ij}|$.
   \item \textbf{Assign missing probabilities}: For each cell $(i,j)$, assign missing probability $p_{ij} = |z_{ij}|^2 / \sum_{i,j} |z_{ij}|^2$ (normalized over all cells). The quadratic dependence emphasizes extreme values.
-  \item \textbf{Stochastically sample missing cells}: Draw $n_{\text{missing}} = \lfloor p_{miss}  \times N \times P \rfloor$ cells without replacement according to their probabilities $p_{ij}$. Set these cells to NaN.
+  \item \textbf{Stochastically sample missing cells}: Draw $n_{\text{missing}} = \lfloor p_{\mathrm{miss}} \times N \times P \rfloor$ cells without replacement according to their probabilities $p_{ij}$. Set these cells to NaN.
 \end{enumerate}
 
-The total number of masked cells is $n_{\text{miss}} \approx \text{prop\_missing} \times N \times P$, matching the global target proportion. Because missingness across all cells is driven by the unobserved values themselves (via the z-score weighting), the mechanism is non-ignorable (MNAR): no subset of the remaining observed data can fully explain which entries are absent. The stochastic sampling ensures that mask generation varies between runs, providing a more realistic and stable evaluation across different random seeds.
+The total number of masked cells is $n_{\text{missing}} = \lfloor p_{\mathrm{miss}} \times N \times P \rfloor$, matching the global target proportion. Because missingness across all cells is driven by the unobserved values themselves (via the z-score weighting), the mechanism is non-ignorable (MNAR): no subset of the remaining observed data can fully explain which entries are absent. The stochastic sampling ensures that mask generation varies between runs, providing a more realistic and stable evaluation across different random seeds.
 
 \subsubsection{RSHM}
 
 RSHM is a domain-specific missingness mechanism introduced in this work. It simulates the detection-driven selection effects that produce MNAR-structured incompleteness in confirmed exoplanet host star catalogs such as the NASA Exoplanet Archive \verb|STELLARHOSTS| table. RSHM operates on the insight is that the act of detecting a planet around a star is itself a biased selection event whose outcome correlates with the very stellar parameters that would subsequently be measured. Missingness in the resulting catalog is therefore non-ignorable: the probability that a stellar parameter is absent depends on the unobserved values of the stellar parameters themselves \citep{hsuOccurrenceRatesPlanets2019}.
 
-The mechanism is operationalized in four sequential steps. Steps 1--2 construct a per-feature missingness probability matrix $\mathbf{P} \in [0,1]^{N \times P}$, where $P_{ij}$ is the probability that feature $j$ of star $i$ is missing. Step 3 uses $\mathbf{P}$ to select which rows represent non-detected stars and removes them entirely. Step 4 draws the residual cell-level missingness for the surviving rows.
+The mechanism consists of four sequential steps. Steps 1--2 construct a per-feature missingness probability matrix $\mathbf{P} \in \mathbb{R}^{N \times P}$, initialized uniformly at $P_{ij} = 0.5$ for all maskable features, where $P_{ij}$ encodes the relative probability that feature $j$ of star $i$ is missing. Step 3 uses $\mathbf{P}$ to select which rows represent non-detected stars and removes them entirely. Step 4 draws the residual cell-level missingness for the surviving rows.
 
 \texttt{sy\_pnum} and \texttt{sy\_snum} are fixed at $P_{ij} = 0$ throughout, since by definition these quantities must be known for a star to appear in the host catalog at all. All other features participate in the missingness model.
 
@@ -360,7 +386,7 @@ The mechanism is operationalized in four sequential steps. Steps 1--2 construct 
 
 The first step is to filter stars that may not be detected at all. In magnitude-limited surveys such as Kepler, stars fainter than the survey's brightness threshold are systematically underrepresented. When they do appear, they also receive less follow-up characterization \citep{gaidosOBJECTSKEPLERSMIRROR2012}. This is Malmquist bias: it couples the probability of stellar-parameter measurement to the star's luminosity.
 
-A second selection effect operates through photometric noise. The Kepler pipeline detection threshold is set by the combined differential photometric precision ($\sigma_{\mathrm{CDPP}}$) of each target star \citep{howardPLANETOCCURRENCE0252012}. Hotter stars are intrinsically more variable and produce higher $\sigma_{\mathrm{CDPP}}$ \textbf{[needs reference: Christiansen et al.\ (2012)---directly quantifies CDPP dependence on stellar $T_{\mathrm{eff}}$]}, which raises the minimum detectable transit depth and lowers the effective detection probability for that star. Because $\sigma_{\mathrm{CDPP}}$ is not available in the synthetic population, stellar effective temperature $T_{\mathrm{eff}}$ is used as its proxy: higher $T_{\mathrm{eff}}$ implies higher photometric noise and lower detection probability.
+A second selection effect operates through photometric noise. The Kepler pipeline detection threshold is set by the combined differential photometric precision ($\sigma_{\mathrm{CDPP}}$) of each target star \citep{howardPLANETOCCURRENCE0252012}. Hotter stars are intrinsically more variable and produce higher $\sigma_{\mathrm{CDPP}}$ \citep{christiansenDerivationPropertiesValue2012}, which raises the minimum detectable transit depth and lowers the effective detection probability for that star. Because $\sigma_{\mathrm{CDPP}}$ is not available in the synthetic population, stellar effective temperature $T_{\mathrm{eff}}$ is used as its proxy: higher $T_{\mathrm{eff}}$ implies higher photometric noise and lower detection probability.
 
 Both effects act on all features of a row simultaneously. Bias against the detection of a star affects the avaliability of all of its features.
 \begin{equation}
@@ -377,7 +403,7 @@ where $z_{\mathrm{lum},i}$ and $z_{\mathrm{teff},i}$ are the signed $z$-scores o
 Transit and radial velocity (RV) surveys together account for the large majority of confirmed exoplanet detections \citep{mirchandaniDetectionBiasesMethodological2025}. Each method introduces systematic biases in which stellar parameters are subsequently characterized, because follow-up observations are designed around the mode of detection:
 
 \begin{itemize}
-  \item \textbf{Transit hosts} require precise photometry of a bright, geometrically favorable star. Transit depth scales as $\delta \propto (R_p/R_\star)^2$ \textbf{[needs reference: Seager \& Mall\'{e}n-Ornelas (2003); Winn (2010)]}, so small stellar radii produce deeper, more detectable transits. Transit-detected hosts therefore tend to be luminous and small, and their \emph{photometric} parameters ($T_{\mathrm{eff}}$, radius, luminosity, and surface gravity) are typically well-measured \citep{burkeTERRESTRIALPLANETOCCURRENCE2015}.
+  \item \textbf{Transit hosts} require precise photometry of a bright, geometrically favorable star. Transit depth scales as $\delta \propto (R_p/R_\star)^2$ \citep{seagerUniqueSolutionPlanet2003}, so small stellar radii produce deeper, more detectable transits. Transit-detected hosts therefore tend to be luminous and small, and their \emph{photometric} parameters ($T_{\mathrm{eff}}$, radius, luminosity, and surface gravity) are typically well-measured \citep{burkeTERRESTRIALPLANETOCCURRENCE2015}.
 
   \item \textbf{RV hosts} require high-resolution spectroscopy of a bright, spectrally stable star. The planet-metallicity correlation preferentially populates RV target lists with metal-rich stars. RV-detected hosts therefore tend to be luminous and metal-rich, and their \emph{spectroscopic} parameters (metallicity and $T_{\mathrm{eff}}$) are typically well-measured \citep{mirchandaniDetectionBiasesMethodological2025}.
 \end{itemize}
@@ -398,7 +424,7 @@ where $\mathcal{J}_{\mathrm{phot}} = \{\texttt{st\_teff},\, \texttt{st\_rad},\, 
 
 \subsubsection*{Step 3 --- Non-Detection Row Deletion}
 
-Stars that would never be detected or whose planets would never be detected by transit or RV surveys cannot appear in confirmed-host catalogs. To simulate this, the $n_{\mathrm{delete}} = \lfloor p_{\mathrm{miss}} \cdot N \rfloor$ stars with the highest row-mean missingness probability are identified and completely deleted:
+Stars that would never be detected or whose planets would never be detected by transit or RV surveys cannot appear in confirmed-host catalogs. The total missing-cell budget is $n_{\mathrm{total}} = \lfloor p_{\mathrm{miss}} \cdot N \cdot P \rfloor$. Half of this budget is allocated to row deletion: $n_{\mathrm{delete}} = \lfloor n_{\mathrm{total}} / (2P) \rfloor$ stars with the highest row-mean missingness probability are identified and completely deleted:
 \begin{equation}
   \bar{P}_i = \frac{1}{|\mathcal{J}_{\mathrm{maskable}}|} \sum_{j \in \mathcal{J}_{\mathrm{maskable}}} P_{ij},
   \qquad \mathcal{D} = \mathrm{argtop}_{n_{\mathrm{delete}}}(\bar{P})
@@ -412,7 +438,7 @@ This step models the physical boundary between stars that are in the confirmed-h
 
 Stars that do appear in the catalog (surviving rows, $i \notin \mathcal{D}$) are still subject to partial missingness: not every stellar parameter is measured for every host.
 
-$\lfloor p_{\mathrm{miss}} \times N-n_{\mathrm{delete}} \times P\Bigr\rfloor$ cells are drawn without replacement from the remaining cells, with sampling probability proportional to $P_{ij}$ for $i \notin \mathcal{D}$, $j \in \mathcal{J}_{\mathrm{maskable}}$. The $P_{ij}$ weights are normalized to a valid probability distribution before sampling. This preserves the feature-level structure from Steps 1--3: within the surviving catalog rows, photometric parameters are less likely to be missing for transit-favorable stars, spectroscopic parameters are less likely to be missing for RV-favorable stars, and stellar age carries the highest residual missingness uniformly.
+The remaining half of the budget, $\lfloor n_{\mathrm{total}} / 2 \rfloor$ cells, is drawn without replacement from the eligible (retained row, maskable feature) pairs. Sampling probability is proportional to $P_{ij}$ for $i \notin \mathcal{D}$, $j \in \mathcal{J}_{\mathrm{maskable}}$, with entries clipped to $[0, \infty)$ and normalized to a valid probability distribution before sampling. This preserves the feature-level structure from Steps 1--2: within the surviving catalog rows, photometric parameters are less likely to be missing for transit-favorable stars, and spectroscopic parameters are less likely to be missing for RV-favorable stars.
 
 \begin{table*}[h]
   \centering
@@ -449,14 +475,35 @@ Seven methods spanning three methodological families are benchmarked.
 \paragraph{Neighborhood-based.}
 \textbf{KNN} ($k = 5$) imputes each missing cell as the mean of the corresponding values in the $k$ most similar rows, measured by NaN-weighted Euclidean distance \citep{troyanskayaMissingValueEstimation2001}. Prior to distance computation, features are standardized column-wise using the observed-value statistics (computed with NaN-aware mean and standard deviation); imputed values are mapped back to the original scale afterward.
 
-\textbf{kNN$\times$KDE} \citep{lalandeNumericalDataImputation2023} is a probabilistic extension in which a softmax-weighted kernel density estimate is formed over the nearest neighbors. For each missing cell, $K = 35$ new values are drawn by sampling a neighbor with probability proportional to its softmax weight and adding Gaussian noise of bandwidth $h = 0.03$. Temperature parameter $\tau = 1/50$ controls the sharpness of the neighbor weighting.
+\textbf{kNN$\times$KDE} \citep{lalandeNumericalDataImputation2023} is a probabilistic extension in which a softmax-weighted kernel density estimate is formed over the nearest neighbors. For each missing cell, $K = 35$ new values are drawn by sampling a neighbor with probability proportional to its softmax weight and adding Gaussian noise of bandwidth $h = 0.03$. Temperature parameter $\tau = 1/50$ controls the sharpness of the neighbor weighting. Features are standardized column-wise (using observed-value mean and standard deviation from the incomplete matrix) before imputation, so that $h = 0.03$ represents a uniform ${\approx}3\%$ of one standard deviation across all features; imputed draws are mapped back to the original scale afterward.
 
 \paragraph{Iterative and MCMC methods.}
-\textbf{MICE} \citep{buurenMiceMultivariateImputation2011} is multiple-imputation-by-chained-equations implemented via scikit-learn's \texttt{IterativeImputer} with \texttt{sample\_posterior=True}, using a Bayesian Ridge regression for each feature in turn.\footnote{Scikit-learn's MICE implementation uses Bayesian Ridge as the default estimator for all variable types, whereas van Buuren (2011) describes using predictive mean matching or logistic regression depending on variable type. The core chaining mechanism and sampling strategy are preserved.} Because each call to \texttt{IterativeImputer} with \texttt{sample\_posterior=True} produces a single draw from the approximate posterior, $K = 35$ independent calls with distinct random seeds are made per experimental cell, yielding a 35-draw ensemble.
+\textbf{MICE} \citep{buurenMiceMultivariateImputation2011} is multiple-imputation-by-chained-equations implemented via scikit-learn's \texttt{IterativeImputer} with \texttt{sample\_posterior=True}, using a Bayesian Ridge regression for each feature in turn.\footnote{Scikit-learn's MICE implementation uses Bayesian Ridge as the default estimator for all variable types, whereas van Buuren (2011) describes using predictive mean matching or logistic regression depending on variable type. The core chaining mechanism and sampling strategy are preserved.} Features are standardized column-wise (using observed-value mean and standard deviation from the incomplete matrix) before each imputation call, ensuring scale-invariant regularization in the Bayesian Ridge prior; imputed values are mapped back to the original scale afterward. Because each call to \texttt{IterativeImputer} with \texttt{sample\_posterior=True} produces a single draw from the approximate posterior, $K = 35$ independent calls with distinct random seeds are made per experimental cell, yielding a 35-draw ensemble.
 
 \textbf{MissForest} \citep{stekhovenMissForestnonparametricMissingValue2012} is a deterministic iterative imputer implemented via scikit-learn's \texttt{IterativeImputer} with a \texttt{RandomForestRegressor} estimator. Given a fixed random seed the method is near-deterministic, so it is run \emph{once} per experimental cell and treated as a point estimator throughout. IQR coverage is not computed for MissForest.
 
-\textbf{SWRF-Impute} (this work, \autoref{sec:swrf}) is a Gibbs-style Bayesian imputer built on stochastic weighted random forests. The chain runs for $T = 15$ total iterations; the first $T_{\mathrm{burn}} = 10$ are discarded as burn-in. At each post-burn-in iteration, $K_{\mathrm{draw}} = 3$ stochastic draws are taken, yielding $35$ post-burn-in draw matrices. Physical bounds are enforced per feature as truncation limits for the imputation draws: lower bounds of 1 for the integer count features (\texttt{sy\_pnum}, \texttt{sy\_snum}), lower bounds of 0 for all non-negative continuous parameters, no bounds on metallicity, and an upper bound of 13.8~Gyr for stellar age (the age of the Universe).
+\textbf{SWRF-Impute} (this work, \autoref{sec:swrf}) is a Gibbs-style Bayesian imputer built on stochastic weighted random forests. The chain runs for $T = 15$ total iterations with $K_{\mathrm{draw}} = 3$ draws taken per iteration, yielding $45$ candidate matrices in total; the first $b = 10$ draws are discarded as warm-up and the remaining $35$ form the posterior ensemble. Physical bounds are enforced per feature as truncation limits for the imputation draws; all bounds are derived from fundamental stellar physics or cosmology, not from the observed data range, and are listed in Table~\ref{tab:bounds}. The lower bounds on \texttt{st\_teff} ($2000\,\mathrm{K}$), \texttt{st\_rad} ($0.08\,R_\odot$), \texttt{st\_mass} ($0.08\,M_\odot$), and \texttt{st\_lum} ($\log_{10}(L/L_\odot) = -4$) are set at the hydrogen burning limit \textbf{[Ref: Kumar 1963; Chabrier \& Baraffe 1997]}. Surface gravity is bounded above only: the HBL ceiling is $\log_{10}(g_{\rm HBL}) = \log_{10}(g_\odot \cdot M_{\rm HBL}/R_{\rm HBL}^2) = 5.44$ \textbf{[Ref: Kumar 1963; Chabrier \& Baraffe 1997]}; no lower bound is imposed, as giant and supergiant stellar hosts can have $\log_{10}(g)$ well below zero. Stellar age is bounded above by the age of the Universe, $13.787\,\mathrm{Gyr}$ \textbf{[Ref: Planck Collaboration 2020, A\&A 641 A6]}. Count features (\texttt{sy\_pnum}, \texttt{sy\_snum}) are bounded below by 1 by definition. Metallicity (\texttt{st\_met\_FeH}) is left unbounded; [Fe/H] has no physical hard limit on either side.
+
+\begin{table}[h]
+  \centering
+  \begin{tabular}{llrrl}
+    \hline
+    \textbf{Feature} & \textbf{Unit} & $l_p$ & $u_p$ & \textbf{Basis} \\
+    \hline
+    \verb|sy_pnum|    & count                     & 1      & ---    & Definitional: $\geq$1 confirmed planet \\
+    \verb|sy_snum|    & count                     & 1      & ---    & Definitional: $\geq$1 star in system \\
+    \verb|st_teff|    & K                         & 2000   & ---    & Hydrogen burning limit min.\ $T_{\rm eff}$ \textbf{[Ref: Kumar 1963; Chabrier \& Baraffe 1997]} \\
+    \verb|st_rad|     & $R_\odot$                 & 0.08   & ---    & Hydrogen burning limit min.\ radius \textbf{[Ref: Kumar 1963; Chabrier \& Baraffe 1997]} \\
+    \verb|st_mass|    & $M_\odot$                 & 0.08   & ---    & Hydrogen burning limit min.\ mass \textbf{[Ref: Kumar 1963; Chabrier \& Baraffe 1997]} \\
+    \verb|st_met_FeH| & dex                       & ---    & ---    & No physical hard limit \\
+    \verb|st_lum|     & $\log_{10}(L_\odot)$      & $-4$   & ---    & HBL min.\ luminosity ${\sim}10^{-4}\,L_\odot$ \textbf{[Ref: Kumar 1963; Chabrier \& Baraffe 1997]} \\
+    \verb|st_logg|    & $\log_{10}$(cm\,s$^{-2}$) & ---    & 5.44   & HBL ceiling: $\log_{10}(g_\odot \cdot M_{\rm HBL}/R_{\rm HBL}^2) = 5.44$ \textbf{[Ref: Kumar 1963; Chabrier \& Baraffe 1997]} \\
+    \verb|st_age|     & Gyr                       & 0      & 13.787 & Age of the Universe \textbf{[Ref: Planck Collaboration 2020, A\&A 641 A6]} \\
+    \hline
+  \end{tabular}
+  \caption{Physical bounds applied to SWRF-Impute for each feature. Dashes indicate no constraint on that side. All bounds are derived from fundamental stellar physics or cosmology, not from the observed data range.}
+  \label{tab:bounds}
+\end{table}
 
 \subsubsection*{Shared Hyperparameters}
 
