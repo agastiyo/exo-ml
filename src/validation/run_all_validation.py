@@ -1,7 +1,6 @@
 #%%
 import numpy as np
 import src.utils.datamatrix as DMatrix
-from src.utils.datamatrix import BOUNDS_LIST
 from src.validation._common import run_validation, run_validation_rshm
 import warnings
 import time
@@ -12,7 +11,10 @@ warnings.filterwarnings("ignore")
 # Shared setup — data and bounds are identical across all four mechanisms.
 # ──────────────────────────────────────────────────────────────────────────────
 
-X_known, feature_names = DMatrix.synthetic_stellarhosts(n_stars=500, seed=42)
+synth         = DMatrix.SYNTHETIC_STELLARHOSTS(n_stars=500, seed=42)
+X_known       = synth.X()
+feature_names = synth.feature_names
+bounds_list   = DMatrix.BOUNDS().get_bounds_list(feature_names)
 print(f"Synthetic population: {X_known.shape}  features: {feature_names}")
 
 N_TOT  = 30   # outer repetitions per mechanism

@@ -7,7 +7,8 @@ import src.utils.datamatrix as DMatrix
 #%%
 tau = 0.7
 
-X = DMatrix.X(tau)
+sh = DMatrix.STELLARHOSTS()
+X  = sh.X(tau)
 
 X_known = X[np.isfinite(X).all(axis=1)]
 print(X_known.shape)
@@ -21,6 +22,6 @@ if X_known.shape[0] == 0:
 eigvals, eigvecs = PCA.RunPCA(X_known)
 
 # Print PCs
-feature_names = DMatrix.feature_names(tau)
+feature_names = sh.feature_names(tau)
 PCA.printPCs(eigvals, eigvecs, feature_names)
 # %%

@@ -7,9 +7,10 @@ import src.utils.datamatrix as DMatrix
 #%%
 tau = 0.7
 
-X = DMatrix.X(tau)
-X_init = DMatrix.X_init(tau)
-feature_cols = DMatrix.feature_names(tau)
+sh           = DMatrix.STELLARHOSTS()
+X            = sh.X(tau)
+X_init       = sh.X_init(tau)
+feature_cols = sh.feature_names(tau)
 
 X_output = EfficientPseudoGibbs(X,X_init,n_trees=30)
 
