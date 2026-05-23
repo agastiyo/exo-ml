@@ -117,16 +117,12 @@ def _run_kkde(X_masked, n_draws, rng):
   N_r, P_r   = X_masked.shape
   np.random.seed(int(rng.integers(0, 2**31)))
   kkde_draws = KNNxKDE(h=0.03, tau=1.0/50.0).impute_samples(X_scaled, nb_draws=n_draws)
-  ensemble   = np.where(
-      np.isnan(X_masked)[np.newaxis, :, :],
-      np.zeros((n_draws, N_r, P_r)),
-      X_masked[np.newaxis, :, :]
-  )
-  if kkde_draws is not None:
-    for (row, col), cell_draws in kkde_draws.items():
-      ensemble[:, row, col] = cell_draws * col_std[col] + col_mean[col]
-  else:
-    print("    WARNING: kNNxKDE returned None (no givers for some pattern) — missing cells set to 0")
+  # Initialize: observed cells keep actual value; missing cells fall back to column mean.
+  # Cells with imputable patterns will be overridden by kNNxKDE draws below.
+  X_init   = np.where(np.isnan(X_masked), col_mean[np.newaxis, :], X_masked)  # (N_r, P_r)
+  ensemble = np.tile(X_init[np.newaxis, :, :], (n_draws, 1, 1))               # (n_draws, N_r, P_r)
+  for (row, col), cell_draws in kkde_draws.items():
+    ensemble[:, row, col] = cell_draws * col_std[col] + col_mean[col]
   return ensemble, np.mean(ensemble, axis=0)
 
 # ---------------------------------------------------------------------------
@@ -143,7 +139,7 @@ def run_validation(mask_fn, mechanism_name, X_known, bounds_list,
 
   Parameters
   ----------
-  mask_fn         : callable(X_known, prop_missing, rng) -> (X_masked, mask)
+  mask_fn         : callable(X_known, prop_missing, rng) -> (X_masked, mask, P_mat)
   mechanism_name  : str   e.g. "mcar", "mar", "mnar"
   X_known         : ndarray  complete-case data matrix
   bounds_list     : list of P tuples (lo, hi) — physical bounds per feature for
@@ -182,7 +178,7 @@ def run_validation(mask_fn, mechanism_name, X_known, bounds_list,
       print(f"  prop_missing={prop_missing:.2f}")
 
       mask_rng       = np.random.default_rng(rng.integers(0, 2**31))
-      X_masked, mask = mask_fn(X_known, prop_missing, mask_rng)
+      X_masked, mask, _ = mask_fn(X_known, prop_missing, mask_rng)
 
       X_mean   = _run_mean(X_masked);   print("    Mean Done")
       X_median = _run_median(X_masked); print("    Median Done")
@@ -258,9 +254,10 @@ def run_validation_rshm(mask_fn, X_known, bounds_list,
 
   Parameters
   ----------
-  mask_fn         : callable(X_known, prop_missing, rng) -> (X_masked, mask)
+  mask_fn         : callable(X_known, prop_missing, rng) -> (X_masked, mask, P_mat)
                     mask_fn is expected to return X_masked with fewer rows than
-                    X_known (RSHM deletes rows); the mask return value is unused.
+                    X_known (RSHM deletes rows); the mask and P_mat return values
+                    are unused here.
   X_known         : ndarray  complete-case data matrix (full population, N rows)
   bounds_list     : list of P tuples (lo, hi) for SWRF-Impute
   n_tot           : int   number of outer repetitions
@@ -291,7 +288,7 @@ def run_validation_rshm(mask_fn, X_known, bounds_list,
       print(f"  prop_missing={prop_missing:.2f}")
 
       mask_rng    = np.random.default_rng(rng.integers(0, 2**31))
-      X_masked, _ = mask_fn(X_known, prop_missing, mask_rng)
+      X_masked, _, _ = mask_fn(X_known, prop_missing, mask_rng)
 
       X_mean   = _run_mean(X_masked);   print("    Mean Done")
       X_median = _run_median(X_masked); print("    Median Done")

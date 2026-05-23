@@ -23,7 +23,7 @@ cols = {
 df = pd.read_csv(gaia_path, usecols=cols.values(), comment="#", low_memory=False)
 
 # metallicity combination
-feh = (df["fem_gspspec"] * df["mh_gspspec"]).dropna().to_numpy()
+feh = (df["fem_gspspec"] + df["mh_gspspec"]).dropna().to_numpy()
 np.save(f"{out_dir}/feh.npy", feh.astype(np.float32))
 
 # Luminosity correction to match STELLARHOST data

@@ -75,7 +75,7 @@ class KNNxKDE():
             id_receivers = select_receivers(miss_data, current_miss_pattern)
             id_givers = select_givers(miss_data, current_miss_pattern)
             if len(id_givers) == 0:
-                return None
+                continue  # no donors for this pattern; cells keep the column-mean fallback
 
             data_receivers = miss_data[id_receivers]
             data_givers = miss_data[id_givers]
@@ -114,7 +114,7 @@ class KNNxKDE():
             id_receivers = select_receivers(miss_data, current_miss_pattern)
             id_givers = select_givers(miss_data, current_miss_pattern)
             if len(id_givers) == 0:
-                return None
+                continue  # no donors for this pattern; cells keep the column-mean fallback
 
             data_receivers = miss_data[id_receivers]
             data_givers = miss_data[id_givers]
@@ -135,5 +135,11 @@ class KNNxKDE():
                 for i2 in range(d):
                     if current_miss_pattern[i2]:
                         imputed_data[(id_receivers[i1], i2)] = np.mean(current_sample[:, i2])
+
+        # Fallback: fill any cells skipped due to no-donor patterns with column mean
+        col_means = np.nanmean(miss_data, axis=0)
+        for j in range(d):
+            still_nan = np.isnan(imputed_data[:, j])
+            imputed_data[still_nan, j] = col_means[j]
 
         return imputed_data
