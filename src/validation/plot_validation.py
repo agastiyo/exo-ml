@@ -4,7 +4,7 @@ import os
 import matplotlib.pyplot as plt
 
 # Path to the timestamped run folder to plot.
-run_dir = "output/rshm_validation_runs/20260515_055130"
+run_dir = "output/rshm_validation_runs/20260523_082248"
 
 #%%
 def _load(path):

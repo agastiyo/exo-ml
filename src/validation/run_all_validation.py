@@ -1,14 +1,29 @@
 #%%
+"""
+Validation harness entry point.
+
+Builds a complete-case synthetic stellar host population, then runs the full
+imputer benchmark under four missingness mechanisms (MCAR, MAR, MNAR, RSHM).
+
+All four mask functions share the same recipe:
+  1. Build a logit matrix L (shape N*P) from physics-derived z-score signals.
+  2. P_mat = sigmoid(L) — per-cell missingness probability in (0, 1).
+  3. Sample n_cells distinct cells weighted by P_mat (normalized at sample time).
+"""
 import numpy as np
+import time
+import warnings
+from scipy.special import erf
+
 import src.utils.datamatrix as DMatrix
 from src.validation._common import run_validation, run_validation_rshm
-import warnings
-import time
+
+_SQRT_2 = np.sqrt(2.0)
 
 warnings.filterwarnings("ignore")
 
 # ──────────────────────────────────────────────────────────────────────────────
-# Shared setup — data and bounds are identical across all four mechanisms.
+# Shared setup
 # ──────────────────────────────────────────────────────────────────────────────
 
 synth         = DMatrix.SYNTHETIC_STELLARHOSTS(n_stars=500, seed=42)
@@ -17,160 +32,257 @@ feature_names = synth.feature_names
 bounds_list   = DMatrix.BOUNDS().get_bounds_list(feature_names)
 print(f"Synthetic population: {X_known.shape}  features: {feature_names}")
 
-N_TOT  = 30   # outer repetitions per mechanism
+# Empirical per-feature missingness rates from the real STELLARHOSTS catalog.
+# Used as the RSHM baseline so synthetic masks match the real catalog's
+# column-marginal missingness by construction. RSHM is validation-only and
+# never applied to real STELLARHOSTS, so this is a deliberate design choice.
+_REAL_RATES = DMatrix.STELLARHOSTS().get_missingness()
+_BASELINE   = np.array([_REAL_RATES.get(f, 0.0) for f in feature_names])
+assert _BASELINE[0] == 0.0 and _BASELINE[1] == 0.0, \
+    "sy_pnum and sy_snum must be 0% missing in STELLARHOSTS by definition"
+
+# Feature indices for the synthetic_stellarhosts column order:
+# [sy_pnum, sy_snum, st_teff, st_rad, st_mass, st_met_FeH, st_lum, st_logg, st_age]
+_IDX_TEFF = feature_names.index('st_teff')
+_IDX_RAD  = feature_names.index('st_rad')
+_IDX_MASS = feature_names.index('st_mass')
+_IDX_MET  = feature_names.index('st_met_FeH')
+_IDX_LUM  = feature_names.index('st_lum')
+_IDX_LOGG = feature_names.index('st_logg')
+
+N_TOT  = 60   # outer repetitions per mechanism
 N_RUNS = 35   # ensemble draws (MICE, kNNxKDE, SWRF-Impute)
-SEED   = 42
+SEED   = 10025734
 
 # ──────────────────────────────────────────────────────────────────────────────
-# Mask functions
+# Shared helpers
+# ──────────────────────────────────────────────────────────────────────────────
+
+def _zscore(X):
+    """Z-score. 1D: standard z-score. 2D: column-wise."""
+    if X.ndim == 1:
+        return (X - np.mean(X)) / (np.std(X) + 1e-10)
+    return (X - np.mean(X, axis=0)) / (np.std(X, axis=0) + 1e-10)
+
+
+def _two_tail_prob(z):
+    """P(|Z| ≤ |z|) under the standard normal — integral of φ from -|z| to +|z|.
+    Returns a per-cell weight in [0, 1) that's 0 at z=0 and approaches 1 in the tails."""
+    return erf(np.abs(z) / _SQRT_2)
+
+
+def _signed_cdf(z):
+    """P(Z ≤ z) under the standard normal — one-sided CDF for signed z.
+    Returns a value in (0, 1): 0.5 at z=0, > 0.5 for z > 0, < 0.5 for z < 0."""
+    return 0.5 * (1.0 + erf(z / _SQRT_2))
+
+
+def _sample_cells(P_mat, n_cells, rng):
+    """
+    Sample n_cells distinct cell indices proportional to P_mat (any positive
+    scale; normalized internally). Returns (row_idx, col_idx) arrays.
+    Cells with P_mat == 0 are never selected.
+    """
+    p_flat = P_mat.flatten()
+    p_flat = p_flat / p_flat.sum()
+    flat_indices = rng.choice(P_mat.size, size=n_cells, replace=False, p=p_flat)
+    return np.unravel_index(flat_indices, P_mat.shape)
+
+
+def _apply_mask(X_known, P_mat, n_cells, rng):
+    """Sample n_cells from P_mat, NaN them in a copy of X_known. Returns (X_masked, mask)."""
+    row_idx, col_idx = _sample_cells(P_mat, n_cells, rng)
+    mask = np.zeros(X_known.shape, dtype=bool)
+    mask[row_idx, col_idx] = True
+    X_masked = X_known.copy()
+    X_masked[mask] = np.nan
+    return X_masked, mask
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Mask functions — each returns (X_masked, mask, P_mat) with P_mat in (0, 1)
 # ──────────────────────────────────────────────────────────────────────────────
 
 def MCAR_mask(X_known, prop_missing, rng):
-    X_masked  = X_known.copy()
-    n_missing = int(np.floor(prop_missing * X_known.size))
-    flat_idx  = rng.choice(X_known.size, n_missing, replace=False)
-    row_idx, col_idx = np.unravel_index(flat_idx, X_known.shape)
-    X_masked[row_idx, col_idx] = np.nan
-    return X_masked, np.isnan(X_masked)
+    """Uniform P_mat — sum-to-1 normalization at sample time gives true MCAR."""
+    P_mat = np.ones(X_known.shape)
+    n     = int(np.floor(prop_missing * X_known.size))
+    X_masked, mask = _apply_mask(X_known, P_mat, n, rng)
+    return X_masked, mask, P_mat
 
 
 def MAR_mask(X_known, prop_missing, rng):
-    N, P = X_known.shape
-    n_cells_target = int(np.floor(prop_missing * N * P))
+    """Per-cell weight = 2Φ(|z_trigger|) - 1, broadcast across non-trigger cols."""
+    N, P        = X_known.shape
+    trigger_idx = rng.integers(0, P)
+    weight      = _two_tail_prob(_zscore(X_known[:, trigger_idx]))    # shape (N,)
+    P_mat       = np.tile(weight[:, None], (1, P))
+    P_mat[:, trigger_idx] = 0.0                                        # trigger untouchable
 
-    trigger_idx  = rng.integers(0, P)
-    trigger      = X_known[:, trigger_idx]
-    z_scores     = (trigger - np.nanmean(trigger)) / (np.nanstd(trigger) + 1e-10)
-    row_weights  = np.abs(z_scores)
-    row_weights /= row_weights.sum()
-
-    eligible_rows, eligible_cols, cell_weights = [], [], []
-    for col in range(P):
-        if col == trigger_idx:
-            continue
-        eligible_rows.extend(range(N))
-        eligible_cols.extend([col] * N)
-        cell_weights.extend(row_weights.tolist())
-
-    eligible_rows  = np.array(eligible_rows)
-    eligible_cols  = np.array(eligible_cols)
-    cell_weights   = np.array(cell_weights)
-    cell_weights  /= cell_weights.sum()
-
-    n_to_mask = min(n_cells_target, len(eligible_rows))
-    chosen    = rng.choice(len(eligible_rows), size=n_to_mask, replace=False, p=cell_weights)
-
-    mask = np.zeros((N, P), dtype=bool)
-    mask[eligible_rows[chosen], eligible_cols[chosen]] = True
-
-    X_masked = X_known.copy()
-    X_masked[mask] = np.nan
-    return X_masked, mask
+    n = min(int(np.floor(prop_missing * N * P)), N * (P - 1))
+    X_masked, mask = _apply_mask(X_known, P_mat, n, rng)
+    return X_masked, mask, P_mat
 
 
 def MNAR_mask(X_known, prop_missing, rng):
-    N, P = X_known.shape
-    mask  = np.zeros((N, P), dtype=bool)
-
-    z_abs = np.zeros((N, P))
-    for j in range(P):
-        col      = X_known[:, j]
-        z        = (col - np.nanmean(col)) / (np.nanstd(col) + 1e-10)
-        z_abs[:, j] = np.abs(z)
-
-    probs = z_abs ** 2
-    probs = probs / np.sum(probs)
-
-    n_to_mask   = int(np.floor(prop_missing * N * P))
-    flat_indices = rng.choice(N * P, size=n_to_mask, replace=False, p=probs.flatten())
-    rows, cols   = np.unravel_index(flat_indices, (N, P))
-    mask[rows, cols] = True
-
-    X_masked = X_known.copy()
-    X_masked[mask] = np.nan
-    return X_masked, mask
+    """Per-cell weight = 2Φ(|z|) - 1 — extreme values in either direction more likely missing."""
+    P_mat = _two_tail_prob(_zscore(X_known))
+    n     = int(np.floor(prop_missing * X_known.size))
+    X_masked, mask = _apply_mask(X_known, P_mat, n, rng)
+    return X_masked, mask, P_mat
 
 
-def RSHM_mask(X_known, prop_missing, rng,
-              alpha_lum=0.30, alpha_teff=0.20,
-              beta_transit=0.40, beta_rv=0.35, delta_age=0.30):
+def _compute_rshm_pmat(X_known):
+    """
+    Hyperparameter-free RSHM. Builds a signed accumulated-z matrix from
+    physics-derived terms (Steps 1, 2, metallicity asymmetry), converts each
+    cell's signed z to a probability via Φ (one-sided standard-normal CDF),
+    then averages with the empirical per-feature baseline missingness from
+    real STELLARHOSTS.
+
+    Step 1 — Malmquist bias: whole-row INCREASE in z for faint stars.
+    Step 2 — Detection method: whole-row DECREASE in z for stars favorable to
+             transit (z_lum - z_rad) or RV (-z_mass) detection, plus a
+             metallicity-only INCREASE for transit-favorable but RV-unfavorable
+             rows (photometric data exists, spectroscopic does not).
+
+    sy_pnum / sy_snum are hard-zeroed (never masked by definition).
+    """
     N, P = X_known.shape
 
-    IDX_TEFF = 2; IDX_RAD = 3; IDX_MET = 5; IDX_LUM = 6
-    PHOTOMETRIC_COLS   = [IDX_TEFF, IDX_RAD, IDX_LUM, 7]
-    SPECTROSCOPIC_COLS = [IDX_TEFF, IDX_MET]
-    MASKABLE_COLS      = list(range(2, P))
+    # 1. Start the signed-z accumulator at zero.
+    L = np.zeros((N, P))
 
-    def _zscore(col):
-        return (col - np.mean(col)) / (np.std(col) + 1e-10)
+    z_lum  = _zscore(X_known[:, _IDX_LUM])
+    z_rad  = _zscore(X_known[:, _IDX_RAD])
+    z_mass = _zscore(X_known[:, _IDX_MASS])
+    s_transit = z_lum - z_rad
+    s_rv      = -z_mass
 
-    P_mat = np.full((N, P), 0.5)
-    P_mat[:, 0:2] = 0.0
+    # 2. Apply all calculations (signed; positive = more missing).
+    L[:, 2:] += (-z_lum)[:, None]                  # Step 1: Malmquist (faint → +L)
+    L[:, 2:] -= (s_transit + s_rv)[:, None]        # Step 2: detection-favorable → −L
+    asym_mask = (s_transit >= 0) & (s_rv <= 0)
+    L[asym_mask, _IDX_MET] += (s_transit[asym_mask] + s_rv[asym_mask])
 
-    z_lum  = _zscore(X_known[:, IDX_LUM])
-    z_teff = _zscore(X_known[:, IDX_TEFF])
-    row_delta = alpha_lum * (-z_lum) + alpha_teff * (z_teff)
-    P_mat[:, MASKABLE_COLS] += row_delta[:, None]
+    # 3. Convert signed z → probability via standard-normal CDF.
+    P_z = _signed_cdf(L)                           # in (0, 1); 0.5 at L=0
 
-    z_rad = _zscore(X_known[:, IDX_RAD])
-    z_met = _zscore(X_known[:, IDX_MET])
-    transit_score = z_lum - z_rad
-    rv_score      = z_lum + z_met
-    P_mat[:, PHOTOMETRIC_COLS]   -= beta_transit * transit_score[:, None]
-    P_mat[:, SPECTROSCOPIC_COLS] -= beta_rv      * rv_score[:, None]
+    # 4. Mean with per-feature empirical baseline.
+    P_b   = np.tile(_BASELINE, (N, 1))
+    P_mat = 0.5 * (P_z + P_b)
 
-    n_total_budget = int(np.floor(prop_missing * N * P))
-    n_rows_delete  = int(np.floor(n_total_budget / (2 * P)))
-    row_avg        = P_mat[:, MASKABLE_COLS].mean(axis=1)
-    delete_idx     = np.argpartition(row_avg, -n_rows_delete)[-n_rows_delete:]
+    # 5. Definitional invariant.
+    P_mat[:, 0:2] = 0.0                            # sy_pnum, sy_snum untouchable
+    return P_mat
 
-    mask    = np.zeros((N, P), dtype=bool)
-    mask    = np.delete(mask,    delete_idx, axis=0)
-    P_mat   = np.delete(P_mat,   delete_idx, axis=0)
-    X_known = np.delete(X_known, delete_idx, axis=0)
-    N      -= n_rows_delete
 
-    n_cells_target = int(np.floor(n_total_budget / 2))
-    p_flat  = np.clip(P_mat.flatten(), 0.0, None)
-    p_flat /= p_flat.sum()
+def RSHM_mask(X_known, prop_missing, rng):
+    """
+    Realistic Stellar Host Missingness. Returns the pre-row-deletion P_mat
+    (shape N*P) along with the post-deletion (X_masked, mask) of shape
+    (N_survivors)*P.
 
-    flat_indices = rng.choice(int(N * P), size=n_cells_target, replace=False, p=p_flat)
-    rows, cols   = np.unravel_index(flat_indices, (N, P))
-    mask[rows, cols] = True
+    Step 1: delete the rows with highest row-mean P_mat (least detectable),
+            consuming half the budget.
+    Step 2: sample individual cells from the survivors' P_mat (other half).
+    """
+    N, P  = X_known.shape
+    P_mat = _compute_rshm_pmat(X_known)
 
-    X_masked = X_known.copy()
-    X_masked[mask] = np.nan
-    return X_masked, mask
+    # Step 1 — row deletion (half the budget)
+    n_total       = int(np.floor(prop_missing * N * P))
+    n_rows_delete = int(np.floor(n_total / (2 * P)))
+    row_avg       = P_mat[:, 2:].mean(axis=1)
+    delete_idx    = np.argpartition(row_avg, -n_rows_delete)[-n_rows_delete:]
+    keep_idx      = np.setdiff1d(np.arange(N), delete_idx)
+
+    X_survivors = X_known[keep_idx]
+    P_survivors = P_mat[keep_idx]
+
+    # Step 2 — cell masking (other half). sy_pnum/sy_snum are 0 in P_survivors,
+    # so they contribute zero probability and never get sampled.
+    n_cells = int(np.floor(n_total / 2))
+    X_masked, mask = _apply_mask(X_survivors, P_survivors, n_cells, rng)
+    return X_masked, mask, P_mat
+
 
 # ──────────────────────────────────────────────────────────────────────────────
-# Run all four mechanisms
+# Mechanisms registry
 # ──────────────────────────────────────────────────────────────────────────────
 
-mechanisms = [
+MECHANISMS = [
     ("MCAR", MCAR_mask, "mcar", False),
     ("MAR",  MAR_mask,  "mar",  False),
     ("MNAR", MNAR_mask, "mnar", False),
     ("RSHM", RSHM_mask, "rshm", True),
 ]
 
-t_total = time.time()
 
-for label, mask_fn, mech_name, is_rshm in mechanisms:
-    print(f"\n{'='*60}")
-    print(f"  {label}")
-    print(f"{'='*60}")
-    t0 = time.time()
+# ──────────────────────────────────────────────────────────────────────────────
+# P_mat diagnostics
+# ──────────────────────────────────────────────────────────────────────────────
 
-    if is_rshm:
-        run_validation_rshm(mask_fn, X_known, BOUNDS_LIST,
-                            n_tot=N_TOT, n_runs=N_RUNS, seed=SEED)
-    else:
-        run_validation(mask_fn, mech_name, X_known, BOUNDS_LIST,
-                       n_tot=N_TOT, n_runs=N_RUNS, seed=SEED)
+def _print_pmat_diagnostics(prop_missing=0.5, seed=SEED):
+    """
+    Print three diagnostic tables for the P_mat of each mechanism:
+      (1) whole-matrix summary stats
+      (2) per-feature summary stats (per mechanism)
+      (3) cross-feature covariance matrix (per mechanism)
+    """
+    pmats = {label: fn(X_known, prop_missing, np.random.default_rng(seed))[2]
+             for label, fn, _, _ in MECHANISMS}
 
-    elapsed = time.time() - t0
-    print(f"  {label} finished in {elapsed/3600:.2f} h")
+    print(f"\n{'='*78}")
+    print(f"  P_mat diagnostics  (prop_missing={prop_missing:.2f}, seed={seed})")
+    print(f"{'='*78}")
 
-print(f"\nAll mechanisms complete. Total wall time: {(time.time()-t_total)/3600:.2f} h")
+    # ---- (1) whole-matrix summary ----
+    print("\nWhole-matrix summary:")
+    print(f"  {'mechanism':<10}  {'min':>8}  {'max':>8}  {'mean':>8}  {'std':>8}")
+    for label, P in pmats.items():
+        print(f"  {label:<10}  {P.min():8.4f}  {P.max():8.4f}  "
+              f"{P.mean():8.4f}  {P.std():8.4f}")
+
+    # ---- (2) per-feature stats ----
+    for label, P in pmats.items():
+        print(f"\n{label} per-feature:")
+        print(f"  {'feature':<14}  {'min':>8}  {'max':>8}  {'mean':>8}  {'std':>8}")
+        for j, f in enumerate(feature_names):
+            col = P[:, j]
+            print(f"  {f:<14}  {col.min():8.4f}  {col.max():8.4f}  "
+                  f"{col.mean():8.4f}  {col.std():8.4f}")
+
+    # ---- (3) cross-feature covariance ----
+    for label, P in pmats.items():
+        print(f"\n{label} feature covariance matrix:")
+        cov   = np.cov(P.T)
+        short = [f[:8] for f in feature_names]
+        print(f"  {'':<11}" + "".join(f"{s:>10}" for s in short))
+        for i, f in enumerate(feature_names):
+            row = "".join(f"{cov[i, j]:+10.4f}" for j in range(len(feature_names)))
+            print(f"  {f[:10]:<11}{row}")
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Entry point
+# ──────────────────────────────────────────────────────────────────────────────
+
+if __name__ == "__main__":
+    _print_pmat_diagnostics()
+
+    t_total = time.time()
+    for label, mask_fn, mech_name, is_rshm in MECHANISMS:
+        print(f"\n{'='*60}\n  {label}\n{'='*60}")
+        t0 = time.time()
+        if is_rshm:
+            run_validation_rshm(mask_fn, X_known, bounds_list,
+                                n_tot=N_TOT, n_runs=N_RUNS, seed=SEED)
+        else:
+            run_validation(mask_fn, mech_name, X_known, bounds_list,
+                           n_tot=N_TOT, n_runs=N_RUNS, seed=SEED)
+        print(f"  {label} finished in {(time.time()-t0)/3600:.2f} h")
+
+    print(f"\nAll mechanisms complete. Total wall time: {(time.time()-t_total)/3600:.2f} h")
 
 # %%
