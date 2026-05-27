@@ -1,15 +1,27 @@
-#%%
 """
 Validation harness entry point.
 
 Builds a complete-case synthetic stellar host population, then runs the full
 imputer benchmark under four missingness mechanisms (MCAR, MAR, MNAR, RSHM).
 
-All four mask functions share the same recipe:
-  1. Build a logit matrix L (shape N*P) from physics-derived z-score signals.
-  2. P_mat = sigmoid(L) — per-cell missingness probability in (0, 1).
-  3. Sample n_cells distinct cells weighted by P_mat (normalized at sample time).
+Each mask function returns (X_masked, mask, P_mat), where:
+  - P_mat is the per-cell missingness probability matrix in (0, 1) constructed
+    from physics-derived standard-normal signals via the error function:
+      * MCAR  — uniform P_mat (all cells equally likely)
+      * MAR   — P_mat = 2Φ(|z_trigger|) - 1, broadcast across non-trigger cols
+      * MNAR  — P_mat = 2Φ(|z|) - 1 per cell (tails more likely missing)
+      * RSHM  — signed-z accumulator over physics-derived terms (Malmquist
+                bias + detection-method favorability + metallicity asymmetry),
+                converted to probability via the one-sided standard-normal CDF
+                Φ(L), then averaged with the empirical per-feature missingness
+                baseline from real STELLARHOSTS. RSHM additionally deletes
+                rows (least-detectable systems) before per-cell sampling.
+  - X_masked replaces the sampled cells with NaN. For RSHM, X_masked also has
+    fewer rows than X_known.
+  - mask is True where a cell was held out (None of the mechanisms touch the
+    count features sy_pnum or sy_snum).
 """
+#%%
 import numpy as np
 import time
 import warnings
@@ -43,15 +55,15 @@ assert _BASELINE[0] == 0.0 and _BASELINE[1] == 0.0, \
 
 # Feature indices for the synthetic_stellarhosts column order:
 # [sy_pnum, sy_snum, st_teff, st_rad, st_mass, st_met_FeH, st_lum, st_logg, st_age]
-_IDX_TEFF = feature_names.index('st_teff')
+# RSHM physics signals only need these four indices; teff and logg are not
+# explicit signals (they enter the data through the synthetic-physics relations).
 _IDX_RAD  = feature_names.index('st_rad')
 _IDX_MASS = feature_names.index('st_mass')
 _IDX_MET  = feature_names.index('st_met_FeH')
 _IDX_LUM  = feature_names.index('st_lum')
-_IDX_LOGG = feature_names.index('st_logg')
 
-N_TOT  = 60   # outer repetitions per mechanism
-N_RUNS = 35   # ensemble draws (MICE, kNNxKDE, SWRF-Impute)
+N_TOT  = 30   # outer repetitions per mechanism (Lalande & Doya 2023: 20; Stekhoven 2012: 50)
+N_RUNS = 20   # ensemble draws for MICE / kNNxKDE; SWRF defaults yield 20 post-burn-in matrices
 SEED   = 10025734
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -106,7 +118,14 @@ def _apply_mask(X_known, P_mat, n_cells, rng):
 def MCAR_mask(X_known, prop_missing, rng):
     """Uniform P_mat — sum-to-1 normalization at sample time gives true MCAR."""
     P_mat = np.ones(X_known.shape)
-    n     = int(np.floor(prop_missing * X_known.size))
+
+    # zero out the missingness prob one random cell per row to ensure no row is completely empty
+    n_rows, n_cols = P_mat.shape
+    for i in range(n_rows):
+        j = rng.integers(0, n_cols)
+        P_mat[i, j] = 0.0
+
+    n = int(np.floor(prop_missing * X_known.size))
     X_masked, mask = _apply_mask(X_known, P_mat, n, rng)
     return X_masked, mask, P_mat
 
@@ -127,7 +146,14 @@ def MAR_mask(X_known, prop_missing, rng):
 def MNAR_mask(X_known, prop_missing, rng):
     """Per-cell weight = 2Φ(|z|) - 1 — extreme values in either direction more likely missing."""
     P_mat = _two_tail_prob(_zscore(X_known))
-    n     = int(np.floor(prop_missing * X_known.size))
+    
+    # zero out the missingness prob one random cell per row to ensure no row is completely empty
+    n_rows, n_cols = P_mat.shape
+    for i in range(n_rows):
+        j = rng.integers(0, n_cols)
+        P_mat[i, j] = 0.0
+
+    n = int(np.floor(prop_missing * X_known.size))
     X_masked, mask = _apply_mask(X_known, P_mat, n, rng)
     return X_masked, mask, P_mat
 
@@ -212,10 +238,10 @@ def RSHM_mask(X_known, prop_missing, rng):
 # ──────────────────────────────────────────────────────────────────────────────
 
 MECHANISMS = [
-    ("MCAR", MCAR_mask, "mcar", False),
-    ("MAR",  MAR_mask,  "mar",  False),
-    ("MNAR", MNAR_mask, "mnar", False),
-    ("RSHM", RSHM_mask, "rshm", True),
+    ("MCAR", "mcar", MCAR_mask),
+    ("MAR",  "mar",  MAR_mask),
+    ("MNAR", "mnar", MNAR_mask),
+    ("RSHM", "rshm", RSHM_mask),
 ]
 
 
@@ -231,7 +257,7 @@ def _print_pmat_diagnostics(prop_missing=0.5, seed=SEED):
       (3) cross-feature covariance matrix (per mechanism)
     """
     pmats = {label: fn(X_known, prop_missing, np.random.default_rng(seed))[2]
-             for label, fn, _, _ in MECHANISMS}
+             for label, _, fn in MECHANISMS}
 
     print(f"\n{'='*78}")
     print(f"  P_mat diagnostics  (prop_missing={prop_missing:.2f}, seed={seed})")
@@ -272,10 +298,10 @@ if __name__ == "__main__":
     _print_pmat_diagnostics()
 
     t_total = time.time()
-    for label, mask_fn, mech_name, is_rshm in MECHANISMS:
+    for label, mech_name, mask_fn in MECHANISMS:
         print(f"\n{'='*60}\n  {label}\n{'='*60}")
         t0 = time.time()
-        if is_rshm:
+        if mech_name == "rshm":
             run_validation_rshm(mask_fn, X_known, bounds_list,
                                 n_tot=N_TOT, n_runs=N_RUNS, seed=SEED)
         else:

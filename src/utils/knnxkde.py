@@ -1,6 +1,19 @@
 # Vendored from https://github.com/DeltaFloflo/knnxkde/blob/main/knnxkde.py
 # Lalande & Doya (2023), "Numerical Data Imputation for Multimodal Data Sets:
 # A Probabilistic Nearest-Neighbor Kernel Density Approach", arXiv:2306.16906
+#
+# Divergences from upstream `knnxkde.py`:
+#   * PATCH (behavioral): the `if len(id_givers) == 0: return None` branch is
+#     replaced with `continue`. Upstream's `return None` abandons imputation
+#     for every remaining missingness pattern after the first no-donor case
+#     is encountered; the patch confines the abandonment to that single
+#     pattern. Cells in no-donor patterns retain their column-mean fallback
+#     set by the caller. Disclosed in §5.2 of the paper.
+#   * OMISSION (clean-up): `impute_mean` and `local_distribution` are present
+#     upstream but not vendored here — the validation harness calls only
+#     `impute_samples`. Add them back from the upstream file if needed.
+#
+# All other code matches upstream byte-for-byte (modulo the patch above).
 
 import numpy as np
 
@@ -10,6 +23,13 @@ from sklearn.metrics.pairwise import nan_euclidean_distances
 
 
 def select_receivers(norm_miss_data, current_miss_pattern):
+    """Select the observations matching the missing pattern.
+    Args:
+        - norm_miss_data: normalized missing data, shape (n, d)
+        - current_miss_pattern: current missing pattern, boolean of shape (d,)
+    Return:
+        - id_receivers: list of id corresponding to the rows matching the missing pattern
+    """
     (n, d) = norm_miss_data.shape
     final_filter = np.ones(n).astype('bool')
     for i in range(d):
@@ -20,6 +40,13 @@ def select_receivers(norm_miss_data, current_miss_pattern):
 
 
 def select_givers(norm_miss_data, current_miss_pattern):
+    """Select the observations having all entries for the missing pattern.
+    Args:
+        - norm_miss_data: normalized missing data, shape (n, d)
+        - current_miss_pattern: current missing pattern, boolean of shape (d, )
+    Return:
+        - id_givers: list of id corresponding to potential givers for kNNxKDE
+    """
     (n, d) = norm_miss_data.shape
     final_filter = np.ones(n).astype("bool")
     for i in range(d):
@@ -31,23 +58,34 @@ def select_givers(norm_miss_data, current_miss_pattern):
 
 
 def nan_std_euclidean_distances(data_receivers, data_givers, sigmas):
+    """Compute the NaN-Euclidean distance between data_receivers and
+    data_givers, using the standard deviation of the features when at
+    least one observation is missing.
+    Args:
+        - data_receivers: normalized data for receivers, shape (n1, d)
+        - data_givers: normalized data for givers, shape (n2, d)
+        - sigmas: array of standard deviations, shape (d,)
+    Return:
+        - dist: NaN-Euclidean distance using standard deviation, shape (n1, n2)
+    """
     X = np.copy(data_receivers)
     Y = np.copy(data_givers)
     missing_X = np.isnan(X)
     missing_Y = np.isnan(Y)
-    X[missing_X] = 0
+    X[missing_X] = 0  # replace NaN with zeros
     Y[missing_Y] = 0
     dist = euclidean_distances(X, Y, squared=True)
     XX = X * X
     YY = Y * Y
     minus1 = np.dot(XX, missing_Y.T)
     minus2 = np.dot(missing_X, YY.T)
-    dist = dist - minus1 - minus2
+    dist = dist - minus1 - minus2  # adjust for missing values
     plus1 = np.dot(missing_X, np.tile(sigmas**2, (Y.shape[0], 1)).T)
     plus2 = np.dot(np.tile(sigmas**2, (X.shape[0], 1)), missing_Y.T)
     minus3 = np.dot(np.dot(missing_X, np.diag(sigmas**2)), missing_Y.T)
-    dist = dist + plus1 + plus2 - minus3
+    dist = dist + plus1 + plus2 - minus3  # add the extra variances
     return np.sqrt(dist)
+
 
 
 class KNNxKDE():
@@ -58,7 +96,8 @@ class KNNxKDE():
         if metric in ['nan_eucl', 'nan_std_eucl']:
             self.metric = metric
         else:
-            raise AttributeError("Metric should be 'nan_eucl' or 'nan_std_eucl'")
+            raise AttributeError('Metric should be \'nan_eucl\' or \'nan_std_eucl\'')
+
 
     def impute_samples(self, miss_data, nb_draws=1000):
         (n, d) = miss_data.shape
@@ -66,80 +105,34 @@ class KNNxKDE():
         all_miss_patterns = np.unique(np.isnan(miss_data), axis=0)
         imputed_samples = dict()
 
-        for _, current_miss_pattern in enumerate(all_miss_patterns):
-            if not np.logical_or.reduce(current_miss_pattern):
-                continue
-            if np.logical_and.reduce(current_miss_pattern):
-                continue
+        for n, current_miss_pattern in enumerate(all_miss_patterns):
+            if not np.logical_or.reduce(current_miss_pattern):  # if there is no missing value
+                continue  # do nothing
+            if np.logical_and.reduce(current_miss_pattern):  # if there are only missing values
+                continue  # do nothing
 
             id_receivers = select_receivers(miss_data, current_miss_pattern)
             id_givers = select_givers(miss_data, current_miss_pattern)
-            if len(id_givers) == 0:
-                continue  # no donors for this pattern; cells keep the column-mean fallback
+            if len(id_givers)==0:
+                continue  # PATCHED: upstream `return None` abandons all patterns; we confine to this one
 
             data_receivers = miss_data[id_receivers]
             data_givers = miss_data[id_givers]
 
-            if self.metric == 'nan_std_eucl':
+            if self.metric=='nan_std_eucl':
                 d_ij = nan_std_euclidean_distances(data_receivers, data_givers, sigmas)
-            elif self.metric == 'nan_eucl':
+            elif self.metric=='nan_eucl':
                 d_ij = nan_euclidean_distances(data_receivers, data_givers)
 
             d_ij[np.isnan(d_ij)] = np.inf
-            p_ij = softmax(-d_ij / self.tau, axis=1)
+            p_ij = softmax(- d_ij / self.tau, axis=1)
 
             for i1 in range(len(id_receivers)):
                 probs = p_ij[i1]
-                neighbors = np.random.choice(len(id_givers), p=probs, size=nb_draws)
-                current_sample = data_givers[neighbors] + np.random.normal(
-                    loc=0.0, scale=self.h, size=(nb_draws, d))
+                neighbors = np.random.choice(len(id_givers), p=probs, size=nb_draws)  # Corresponding shuffled id
+                current_sample = data_givers[neighbors] + np.random.normal(loc=0.0, scale=self.h, size=(nb_draws, d))
                 for i2 in range(d):
                     if current_miss_pattern[i2]:
                         imputed_samples[(id_receivers[i1], i2)] = current_sample[:, i2]
 
         return imputed_samples
-
-    def impute_mean(self, miss_data, nb_draws=1000):
-        (n, d) = miss_data.shape
-        sigmas = np.nanstd(miss_data, axis=0)
-        all_miss_patterns = np.unique(np.isnan(miss_data), axis=0)
-        imputed_data = np.copy(miss_data)
-
-        for _, current_miss_pattern in enumerate(all_miss_patterns):
-            if not np.logical_or.reduce(current_miss_pattern):
-                continue
-            if np.logical_and.reduce(current_miss_pattern):
-                continue
-
-            id_receivers = select_receivers(miss_data, current_miss_pattern)
-            id_givers = select_givers(miss_data, current_miss_pattern)
-            if len(id_givers) == 0:
-                continue  # no donors for this pattern; cells keep the column-mean fallback
-
-            data_receivers = miss_data[id_receivers]
-            data_givers = miss_data[id_givers]
-
-            if self.metric == 'nan_std_eucl':
-                d_ij = nan_std_euclidean_distances(data_receivers, data_givers, sigmas)
-            elif self.metric == 'nan_eucl':
-                d_ij = nan_euclidean_distances(data_receivers, data_givers)
-
-            d_ij[np.isnan(d_ij)] = np.inf
-            p_ij = softmax(-d_ij / self.tau, axis=1)
-
-            for i1 in range(len(id_receivers)):
-                probs = p_ij[i1]
-                neighbors = np.random.choice(len(id_givers), p=probs, size=nb_draws)
-                current_sample = data_givers[neighbors] + np.random.normal(
-                    loc=0.0, scale=self.h, size=(nb_draws, d))
-                for i2 in range(d):
-                    if current_miss_pattern[i2]:
-                        imputed_data[(id_receivers[i1], i2)] = np.mean(current_sample[:, i2])
-
-        # Fallback: fill any cells skipped due to no-donor patterns with column mean
-        col_means = np.nanmean(miss_data, axis=0)
-        for j in range(d):
-            still_nan = np.isnan(imputed_data[:, j])
-            imputed_data[still_nan, j] = col_means[j]
-
-        return imputed_data
