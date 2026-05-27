@@ -81,6 +81,16 @@ df = df.drop('st_met', axis=1)
 print('After keeping most-recent/sturdiest row per host:', df.shape)
 
 # ---------------------------------------------------------------------------
-# Save the cleaned table. The output will contain one row per `hostname` and
-# include the `st_ref_year` column to document which reference was chosen.
+# Drop non-numerical features.
+non_numeric = df.select_dtypes(exclude=[np.number]).columns.tolist()
+if non_numeric:
+  print(f'Dropping {len(non_numeric)} non-numerical columns: {non_numeric}')
+df = df.select_dtypes(include=[np.number])
+
+# Also drop `st_ref_year`
+df = df.drop(columns=['st_ref_year'], errors='ignore')
+print('After dropping non-numerical + provenance columns:', df.shape)
+
+# ---------------------------------------------------------------------------
+# Save the cleaned table.
 df.to_csv('data/cleaned/STELLARHOSTS.csv', index=False)
