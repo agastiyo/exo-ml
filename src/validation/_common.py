@@ -29,9 +29,9 @@ from sklearn.impute import IterativeImputer
 from sklearn.ensemble import RandomForestRegressor
 from statsmodels.imputation import mice as smm
 
-from src.utils.impute   import SWRF_Impute
-from src.utils.knnxkde  import KNNxKDE
-import src.utils.pca    as PCA
+from src.swrf import SWRF_Impute
+from src.knnxkde import KNNxKDE
+import paper_b.pca as PCA
 
 # ---------------------------------------------------------------------------
 # Method registry

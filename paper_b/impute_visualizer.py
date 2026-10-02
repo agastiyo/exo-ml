@@ -24,8 +24,8 @@ import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.gridspec import GridSpec
 
-from src.utils.datamatrix import STELLARHOSTS, BOUNDS
-from src.utils.impute     import SWRF_Impute
+from paper_b.datamatrix import STELLARHOSTS, BOUNDS
+from src.swrf     import SWRF_Impute
 
 #%%
 # ---- Hyperparameters (match stellarhost_PCA.py / validation harness) ----

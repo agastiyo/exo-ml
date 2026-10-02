@@ -25,8 +25,8 @@ import numpy as np
 import pandas as pd
 from statsmodels.imputation import mice as smm
 
-import src.utils.pca as PCA
-from src.utils.datamatrix import STELLARHOSTS
+import paper_b.pca as PCA
+from paper_b.datamatrix import STELLARHOSTS
 
 # ---- Hyperparameters ----
 TAU_VALUES     = [0.40, 0.50, 0.60, 0.70, 0.80]

@@ -28,9 +28,9 @@ from datetime import date
 
 import numpy as np
 
-import src.utils.pca as PCA
-from src.utils.datamatrix import STELLARHOSTS, BOUNDS
-from src.utils.impute     import SWRF_Impute
+import paper_b.pca as PCA
+from paper_b.datamatrix import STELLARHOSTS, BOUNDS
+from src.swrf     import SWRF_Impute
 
 # ---- Hyperparameters ----
 TAU            = 0.80      # missingness threshold for the feature subset
