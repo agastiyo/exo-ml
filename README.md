@@ -1,118 +1,81 @@
-# SWRF-Impute: Stochastic Weighted Random Forest Imputation for Stellar Host Data
+# SWRF-Impute
 
-## Overview
+**Stochastic Weighted Random Forest imputation for stellar-host catalogs.**
 
-**SWRF-Impute** is an imputation method designed to handle missing data in stellar host datasets while preserving the statistical structure of the data and providing calibrated uncertainty estimates. This project demonstrates that SWRF-Impute achieves comparable reconstruction accuracy to state-of-the-art methods while respecting physical constraints and enabling more reliable downstream astrophysical inference for stellar host population analysis.
+This repo holds the code for two papers:
 
-## Key Contributions
+- **Paper A (methods, *Astronomy and Computing*)**: SWRF-Impute and the RSHM missingness mechanism, validated on a synthetic stellar-host population. Code is in `src/`.
+- **Paper B (science)**: population PCA of the NASA STELLARHOSTS catalog. Code is set aside in `paper_b/` and not maintained yet.
 
-✓ **Comparable Reconstruction Accuracy**: Achieves RMSE performance comparable to MissForest and other state-of-the-art methods across three missingness mechanisms (MCAR, MAR, MNAR)
+---
 
-✓ **Physical Plausibility**: Automatically respects physical bounds and constraints on astrophysical parameters, correcting unphysical imputations
+## Repo layout
 
-✓ **Calibrated Uncertainty Estimates**: Provides ensemble-based uncertainty quantification across multiple imputation draws, enabling principled downstream analysis
+```
+src/
+├── run_validation.py    Entry point: mechanisms × repeats × missingness levels → scores → .npz
+├── masks.py             mcar_mask, mar_mask, mnar_mask, rshm_mask
+├── imputers.py          7 imputers + impute_all (standardization lives here)
+├── metrics.py           rmse, eig_log_l2, iqr_coverage
+├── swrf.py              SWRF_Impute, the algorithm
+├── knnxkde.py           Vendored kNNxKDE (Lalande & Doya 2023, one patch disclosed in header)
+├── data.py              Synthetic population, physical bounds, catalog missingness rates
+├── plot_validation.py   Plots for one run folder
+└── data_prep/
+    ├── clean_stellarhosts.py   Raw NASA archive export → one row per host
+    └── clean_gaia.py           Raw Gaia DR3 → per-parameter .npy arrays
+paper_b/                 Paper B code (set aside)
+data/cleaned/            STELLARHOSTS.csv, gaia_arrays/*.npy
+output/validation/<YYYYMMDD_HHMMSS>/   config.json, {MCAR,MAR,MNAR,RSHM}.npz, plots
+```
 
-✓ **Structure Preservation**: Maintains the covariance structure and principal component geometry of the original dataset—critical for population-level analyses
+## Interfaces
 
-## The Problem: Missing Data in Stellar Host Surveys
+Every function of each kind has the same shapes:
 
-Astronomical surveys of exoplanet host stars suffer from systematic biases and missing data:
+| Kind | Call | Returns |
+|---|---|---|
+| Mask | `mask_fn(X, prop_missing, rng)` | `X_masked (N', P)`, `mask (N', P)` bool, `rows (N',)` kept-row indices |
+| Imputer | `impute_<name>(X, [bounds], [rng])` on standardized `X (N, P)` | ensemble `(K, N, P)`; K = 1 for deterministic methods, 20 otherwise |
+| Metric | `metric(X_true, ensemble, mask, rows)` | `float` |
 
-- **Incomplete observations**: Not all stellar parameters are measured for every star
-- **Observational bias**: Measurements are often biased toward brighter, closer, or more massive stars
-- **Sparse coverage**: Some parameters (e.g., stellar age) are extremely sparse across large surveys
-- **Population-level analysis**: Drawing conclusions about host star properties requires understanding both the observed data and the missing patterns
+For MCAR, MAR and MNAR, `rows` is every row. RSHM deletes the least detectable rows, so `rows` holds the survivors and the metrics compare against `X_true[rows]`.
 
-Traditional imputation methods fail because:
+## Validation design
 
-- Simple methods (mean/median) destroy covariance structure
-- Deterministic methods provide no uncertainty quantification
-- Standard approaches don't respect physical constraints on stellar parameters
+- **Data.** N = 500 synthetic hosts, P = 9 features: `sy_pnum, sy_snum, st_teff, st_rad, st_mass, st_met_FeH, st_lum, st_logg, st_age`. Stellar parameters are bootstrapped from Gaia DR3, and `st_lum` and `st_logg` are derived from them.
+- **Mechanisms.**
+  - **MCAR:** uniform.
+  - **MAR:** driven by a random trigger column.
+  - **MNAR:** extreme values are more likely to be missing.
+  - **RSHM:** Malmquist bias plus detection-method favourability, calibrated to STELLARHOSTS column missingness, with row deletion. Only RSHM protects the count columns.
+- **Methods.** Mean, Median, KNN, MissForest, MICE (statsmodels PMM, 5 chains), kNNxKDE, SWRF-Impute (5 pooled chains). Each stochastic method returns 20 draws.
+- **Standardization.** `impute_all` z-scores the masked matrix once and maps SWRF's physical bounds into the same units. Results are returned in original units, and observed cells round-trip exactly.
+- **Metrics.**
+  - **RMSE:** of the mean over draws, on masked cells, in population z-units.
+  - **EigL2:** the log-L2 distance between the true correlation-matrix eigenvalues and the eigenvalues computed on each draw and then averaged (Rubin pooling).
+  - **IQR coverage:** of the true values by the cell-wise 25–75% range of the draws. Stochastic methods only.
+- **Seeds.** Each mask depends only on (seed, repeat, level), so every method sees the same masked matrix. A separate stream drives the methods.
 
-## Methodology: SWRF-Impute
+## Reproduce Paper A
 
-SWRF-Impute combines multiple statistical techniques into a coherent framework:
+Dependencies: `numpy, pandas, scipy, scikit-learn, statsmodels (>= 0.14), matplotlib`. Run everything from the repo root.
 
-### 1. **Initialization**
+1. Data preparation. Only needed if `data/cleaned/` is missing; the raw files go in `data/raw/`.
+   ```bash
+   python -m src.data_prep.clean_stellarhosts
+   python -m src.data_prep.clean_gaia
+   ```
+2. Validation. This takes hours: MICE and the SWRF forests dominate the run time.
+   ```bash
+   python -m src.run_validation
+   ```
+   Settings (repeats, missingness levels, seed) are at the top of `src/run_validation.py`. Imputer hyperparameters are at the top of `src/imputers.py`. Both are recorded in each run's `config.json`.
+3. Plots.
+   ```bash
+   python -m src.plot_validation output/validation/<YYYYMMDD_HHMMSS>
+   ```
 
-Missing values are initialized from a clean, complete initial distribution (`X_init`), preserving the distributional properties of observed stellar parameters.
+## Citing
 
-### 2. **Stochastic Gibbs Sampling**
-
-The algorithm iteratively estimates missing values through multiple Gibbs sampling iterations:
-
-- **Iteration phase**: Train random forests for each feature using observed values, weighted by the completeness of each observation
-- **Draw phase**: Generate multiple stochastic draws from a truncated normal distribution centered on forest predictions
-
-### 3. **Weighted Random Forests**
-
-Unlike standard imputation:
-
-- Each training sample is weighted by its **observation completeness ratio** — rows with more observed values receive higher weight
-- This prevents sparse, heavily-imputed rows from dominating the regression model
-- Random forests capture complex, non-linear relationships between stellar parameters
-
-### 4. **Physical Bounds**
-
-Predictions are constrained to physically plausible ranges:
-
-- Each stellar parameter is bounded by the range observed in both the original and initialization datasets
-- Drawn values are sampled from truncated normal distributions respecting these bounds
-- Prevents physically impossible stellar parameters (e.g., negative mass, negative or >13byr age, etc.)
-
-### 5. **Uncertainty Quantification**
-
-The algorithm returns **multiple posterior samples** rather than point estimates:
-
-- Stochastic draws across iterations capture posterior uncertainty
-- Ensemble averaging produces both point estimates and credible intervals
-- Uncertainty encompasses both parameter uncertainty and observational bias
-
-## Validation Methodology
-
-We validate SWRF-Impute across three realistic missingness mechanisms:
-
-### **MCAR Validation**
-
-- Randomly removes data uniformly across all parameters
-- Tests baseline imputation capability without systematic bias
-- Simulates unbiased missing data scenarios
-
-### **MAR Validation**  
-
-- Missingness depends on observed values
-- A "trigger" feature determines which rows have missing data
-- Trigger feature remains fully observed
-- Tests if the method handles data-dependent missingness
-
-### **MNAR Validation**
-
-- Missingness depends on **unobserved values**
-- Missing Based on Unobserved Variables (MBUV) strategy simulates hidden confounding
-- Only one random feature per affected row is fully observed
-- Mimics observational bias common in real surveys (e.g., measurement difficulty correlates with stellar type)
-
-### **Evaluation Metrics**
-
-1. **Reconstruction Accuracy**: Root Mean Squared Error (RMSE) on imputed values compared to held-out ground truth
-2. **Structure Preservation**: Log L2 between eigenvalue spectra, measuring Principal Component geometry preservation
-3. **Robustness**: Performance tracked across missingness levels from 10% to 90%
-
-## Why This Matters for Stellar Host Analysis
-
-Stellar host surveys are **population-level studies** where understanding both individual uncertainty and population structure is critical:
-
-1. **Biased Datasets**: Most stellar host surveys are biased toward bright, nearby stars. SWRF-Impute's uncertainty estimates account for observational bias embedded in the missing data patterns.
-
-2. **Population Inference**: Studies of exoplanet host properties require unbiased population statistics. Preserving the covariance structure ensures that relationships between stellar parameters (e.g., mass-radius relations) are maintained.
-
-3. **Downstream Analysis**: MNAR validation demonstrates that SWRF-Impute handles the most realistic missing data mechanism, where unobserved confounders drive missingness—exactly the scenario in practice.
-
-4. **Calibrated Confidence**: Ensemble uncertainty estimates enable principled statistical tests and confidence intervals for population properties.
-
-## Data
-
-The analysis uses stellar and exoplanet host data from:
-
-- **Gaia Data Release 3**: Astrometric and stellar parameters (luminosity, radius, mass, age, metallicity, surface gravity, effective temperature)
-- **NASA Exoplanet Archive**: Exoplanet host metadata
+If you use this code, please cite the *Astronomy and Computing* paper (in preparation).
