@@ -20,7 +20,7 @@ Prerequisites:
   - `data/cleaned/STELLARHOSTS.csv` must be the output of the updated
     `src/data-scripts/stellarhost_data_clean.py` (numerical columns only).
   - All τ-included features must be present in `BOUNDS.bounds` in
-    `src/utils/datamatrix.py`.
+    `paper_b/datamatrix.py`.
 """
 #%%
 import os
@@ -134,7 +134,7 @@ if unknown_feats:
     raise KeyError(
         f"Features missing from BOUNDS.bounds: {unknown_feats}. "
         f"Add them (or pass (None, None) for explicit no-bound) to "
-        f"src/utils/datamatrix.py:BOUNDS before running PCA."
+        f"paper_b/datamatrix.py:BOUNDS before running PCA."
     )
 bounds_list = [bounds.bounds[f] for f in features]
 

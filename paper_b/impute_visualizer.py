@@ -57,13 +57,13 @@ unknown_feat = [f for f in features if f not in bounds.bounds]
 if unknown_feat:
   raise KeyError(
     f"Features missing from BOUNDS.bounds: {unknown_feat}. "
-    f"Add them (or pass (None, None) for explicit no-bound) to src/utils/datamatrix.py:BOUNDS."
+    f"Add them (or pass (None, None) for explicit no-bound) to paper_b/datamatrix.py:BOUNDS."
   )
 bounds_list  = [bounds.bounds[f] for f in features]
 
 #%%
 # ---- Initial-distribution helper ----
-# Mirrors the initialization block of src/utils/impute.py:SWRF_Impute exactly.
+# Mirrors the initialization block of src/swrf.py:SWRF_Impute exactly.
 # Kept in this file (rather than imported) to avoid touching the frozen
 # algorithm signature just for visualization.
 def _init_swrf_matrix(X, bounds_list, rng):
