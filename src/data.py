@@ -1,16 +1,11 @@
 import numpy as np
 import pandas as pd
 
-GAIA_DIR         = "data/cleaned/gaia_arrays"
+GAIA_STARS_CSV   = "data/cleaned/gaia_stars.csv"
 STELLARHOSTS_CSV = "data/cleaned/STELLARHOSTS.csv"
 
 FEATURE_NAMES = ["sy_pnum", "sy_snum", "st_teff", "st_rad", "st_mass",
                  "st_met_FeH", "st_lum", "st_logg", "st_age"]
-
-L_SUN_W   = 3.828e26
-SIGMA_SB  = 5.67e-8
-R_SUN_M   = 6.96e8
-G_SUN_CGS = 2.74e4
 
 PHYSICAL_BOUNDS = {
     "sy_pnum"    : (1,    None),
@@ -28,14 +23,13 @@ PHYSICAL_BOUNDS = {
 def make_synthetic_population(n_stars=500, seed=42):
     """Build the complete-case synthetic stellar-host population.
 
-    System counts are Poisson draws (at least one planet and one star, with
-    extra stars replacing planets). T_eff, radius, mass, age and [Fe/H] are
-    bootstrapped from the cleaned Gaia DR3 arrays; [Fe/H] magnitude grows 20%
-    per planet. Luminosity and log g follow from Stefan-Boltzmann and
-    Newtonian gravity in solar units.
+    Stellar parameters are whole Gaia DR3 stars drawn without replacement, so
+    their joint scatter is real and nothing is derived by formula. System
+    counts are Poisson draws (at least one planet and one star, with extra
+    stars replacing planets), and [Fe/H] magnitude grows 20% per planet.
 
     Args:
-        n_stars (int): Number of synthetic systems N.
+        n_stars (int): Number of synthetic systems N; at most the Gaia pool size.
         seed (int): Seed for the population generator.
 
     Returns:
@@ -47,18 +41,16 @@ def make_synthetic_population(n_stars=500, seed=42):
     sy_snum = rng.poisson(0.1, n_stars) + 1
     sy_pnum = np.maximum(rng.poisson(1.5, n_stars) + 1 - (sy_snum - 1), 1)
 
-    st_teff    = rng.choice(np.load(f"{GAIA_DIR}/teff.npy"),   n_stars)
-    st_rad     = rng.choice(np.load(f"{GAIA_DIR}/radius.npy"), n_stars)
-    st_mass    = rng.choice(np.load(f"{GAIA_DIR}/mass.npy"),   n_stars)
-    st_age     = rng.choice(np.load(f"{GAIA_DIR}/age.npy"),    n_stars)
-    st_met_FeH = rng.choice(np.load(f"{GAIA_DIR}/feh.npy"),    n_stars)
-    st_met_FeH = st_met_FeH + np.abs(0.2 * sy_pnum * st_met_FeH)
+    pool = pd.read_csv(GAIA_STARS_CSV)
+    assert n_stars <= len(pool), f"n_stars={n_stars} exceeds the {len(pool)} complete Gaia stars"
+    stars = pool.iloc[rng.choice(len(pool), n_stars, replace=False)].reset_index(drop=True)
+    stars["st_met_FeH"] += np.abs(0.2 * sy_pnum * stars["st_met_FeH"])
+    stars["sy_pnum"], stars["sy_snum"] = sy_pnum, sy_snum
 
-    st_lum  = np.log10(4 * np.pi * (st_rad * R_SUN_M) ** 2 * SIGMA_SB * st_teff ** 4 / L_SUN_W)
-    st_logg = np.log10(G_SUN_CGS * st_mass / st_rad ** 2)
-
-    X = np.column_stack([sy_pnum, sy_snum, st_teff, st_rad, st_mass,
-                         st_met_FeH, st_lum, st_logg, st_age])
+    X = stars[FEATURE_NAMES].to_numpy(dtype=np.float64)
+    for p, (lo, hi) in enumerate(get_bounds(FEATURE_NAMES)):
+        assert (lo is None or X[:, p].min() >= lo) and (hi is None or X[:, p].max() <= hi), \
+            f"{FEATURE_NAMES[p]} outside physical bounds ({lo}, {hi})"
     return X, list(FEATURE_NAMES)
 
 

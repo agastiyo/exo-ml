@@ -23,9 +23,9 @@ src/
 ├── plot_validation.py   Plots for one run folder
 └── data_prep/
     ├── clean_stellarhosts.py   Raw NASA archive export → one row per host
-    └── clean_gaia.py           Raw Gaia DR3 → per-parameter .npy arrays
+    └── clean_gaia.py           Raw Gaia DR3 → gaia_stars.csv (complete whole stars)
 paper_b/                 Paper B code (set aside)
-data/cleaned/            STELLARHOSTS.csv, gaia_arrays/*.npy
+data/cleaned/            STELLARHOSTS.csv, gaia_stars.csv
 output/validation/<YYYYMMDD_HHMMSS>/   config.json, {MCAR,MAR,MNAR,RSHM}.npz, plots
 ```
 
@@ -43,7 +43,7 @@ For MCAR, MAR and MNAR, `rows` is every row. RSHM deletes the least detectable r
 
 ## Validation design
 
-- **Data.** N = 500 synthetic hosts, P = 9 features: `sy_pnum, sy_snum, st_teff, st_rad, st_mass, st_met_FeH, st_lum, st_logg, st_age`. Stellar parameters are bootstrapped from Gaia DR3, and `st_lum` and `st_logg` are derived from them.
+- **Data.** N = 500 synthetic hosts, P = 9 features: `sy_pnum, sy_snum, st_teff, st_rad, st_mass, st_met_FeH, st_lum, st_logg, st_age`. Stellar parameters are whole Gaia DR3 stars, drawn without replacement from the 1,133 with every parameter observed (spectroscopic [Fe/H]), so their joint scatter is real. Planet and star counts are Poisson draws, and [Fe/H] grows with planet count.
 - **Mechanisms.**
   - **MCAR:** uniform.
   - **MAR:** driven by a random trigger column.
@@ -59,7 +59,7 @@ For MCAR, MAR and MNAR, `rows` is every row. RSHM deletes the least detectable r
 
 ## Reproduce Paper A
 
-Dependencies: `numpy, pandas, scipy, scikit-learn, statsmodels (>= 0.14), matplotlib`. Run everything from the repo root.
+Dependencies are pinned in `requirements.txt`: `conda create -n exo-ml python=3.13 && conda activate exo-ml && pip install -r requirements.txt`. Run everything from the repo root.
 
 1. Data preparation. Only needed if `data/cleaned/` is missing; the raw files go in `data/raw/`.
    ```bash

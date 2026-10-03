@@ -1,59 +1,56 @@
-import os
 import sys
 
 import numpy as np
 import pandas as pd
 
 RAW_PATH = "data/raw/AstrophysicalParameters_000000-003111.csv"
-OUT_DIR  = "data/cleaned/gaia_arrays"
+OUT_PATH = "data/cleaned/gaia_stars.csv"
 
+STELLAR_FEATURES = ["st_teff", "st_rad", "st_mass", "st_met_FeH", "st_lum", "st_logg", "st_age"]
 GAIA_COLUMNS = {
-    "teff":   "teff_gspphot",
-    "radius": "radius_gspphot",
-    "mass":   "mass_flame",
-    "logg":   "logg_msc1",
-    "age":    "age_flame",
-    "vsini":  "vsini_esphs",
+    "st_teff": "teff_gspphot",
+    "st_rad":  "radius_gspphot",
+    "st_mass": "mass_flame",
+    "st_logg": "logg_msc1",
+    "st_age":  "age_flame",
 }
 FEH_COLUMNS = ("fem_gspspec", "mh_gspspec")
 LUM_COLUMN  = "lum_flame"
 
 
-def gaia_arrays(df):
-    """Extract one non-null float32 array per stellar parameter from the Gaia table.
+def gaia_stars(df):
+    """Build a table of whole Gaia stars with every stellar parameter observed.
 
-    Direct columns are copied; [Fe/H] is [Fe/M] + [M/H], and luminosity is
-    converted to log10(L / L_sun) to match STELLARHOSTS.
+    Direct columns are renamed to catalog names; [Fe/H] is the spectroscopic
+    [Fe/M] + [M/H], and luminosity is log10(L / L_sun) to match STELLARHOSTS.
 
     Args:
         df (pd.DataFrame): Gaia DR3 astrophysical-parameters table.
 
     Returns:
-        dict[str, np.ndarray]: Array name to (n_valid,) float32 values.
+        pd.DataFrame: (n_complete, 7) float64 table with columns STELLAR_FEATURES.
     """
-    arrays = {"feh": (df[FEH_COLUMNS[0]] + df[FEH_COLUMNS[1]]).dropna().to_numpy(),
-              "lum": np.log10(df[LUM_COLUMN].dropna().to_numpy())}
-    arrays.update({name: df[column].dropna().to_numpy() for name, column in GAIA_COLUMNS.items()})
-    return {name: values.astype(np.float32) for name, values in arrays.items()}
+    stars = df[list(GAIA_COLUMNS.values())].rename(columns={v: k for k, v in GAIA_COLUMNS.items()})
+    stars["st_met_FeH"] = df[FEH_COLUMNS[0]] + df[FEH_COLUMNS[1]]
+    stars["st_lum"] = np.log10(df[LUM_COLUMN])
+    return stars[STELLAR_FEATURES].dropna().astype(np.float64).reset_index(drop=True)
 
 
-def main(raw_path=RAW_PATH, out_dir=OUT_DIR):
-    """Write each Gaia parameter array to <out_dir>/<name>.npy.
+def main(raw_path=RAW_PATH, out_path=OUT_PATH):
+    """Write the complete whole-star Gaia table to CSV.
 
     Args:
         raw_path (str): Raw Gaia CSV.
-        out_dir (str): Output directory.
+        out_path (str): Output CSV.
 
     Returns:
-        dict[str, np.ndarray]: The saved arrays.
+        pd.DataFrame: The saved table.
     """
     columns = [*GAIA_COLUMNS.values(), *FEH_COLUMNS, LUM_COLUMN]
-    arrays = gaia_arrays(pd.read_csv(raw_path, usecols=columns, comment="#", low_memory=False))
-    os.makedirs(out_dir, exist_ok=True)
-    for name, values in arrays.items():
-        np.save(os.path.join(out_dir, f"{name}.npy"), values)
-    print(f"Saved {len(arrays)} Gaia arrays to {out_dir}")
-    return arrays
+    stars = gaia_stars(pd.read_csv(raw_path, usecols=columns, comment="#", low_memory=False))
+    stars.to_csv(out_path, index=False)
+    print(f"Saved {len(stars)} complete Gaia stars to {out_path}")
+    return stars
 
 
 if __name__ == "__main__":
