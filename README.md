@@ -20,13 +20,17 @@ src/
 ├── swrf.py              SWRF_Impute, the algorithm
 ├── knnxkde.py           Vendored kNNxKDE (Lalande & Doya 2023, one patch disclosed in header)
 ├── data.py              Synthetic population, physical bounds, catalog missingness rates
-├── plot_validation.py   Plots for one run folder
+├── plot_validation.py   Paper figures (one 2×2 figure per metric) for one run folder
+├── export_results.py    Run folder → tracked results/ CSVs
+├── significance.py      Winner-vs-runner-up paired t-tests → results/significance.csv + paper tables
+├── rshm_diagnostics.py  RSHM eigenvalue diagnostic (paper appendix)
 └── data_prep/
     ├── clean_stellarhosts.py   Raw NASA archive export → one row per host
     └── clean_gaia.py           Raw Gaia DR3 → gaia_stars.csv (complete whole stars)
 paper_b/                 Paper B code (set aside)
 data/cleaned/            STELLARHOSTS.csv, gaia_stars.csv
-output/validation/<YYYYMMDD_HHMMSS>/   config.json, {MCAR,MAR,MNAR,RSHM}.npz, plots
+output/validation/<YYYYMMDD_HHMMSS>/   config.json, {MCAR,MAR,MNAR,RSHM}.npz (gitignored)
+results/                 scores.csv (every repeat), summary.csv (mean ± std), config.json — the numbers behind the paper
 ```
 
 ## Interfaces
@@ -73,8 +77,23 @@ Dependencies are pinned in `requirements.txt`: `conda create -n exo-ml python=3.
    Settings (repeats, missingness levels, seed) are at the top of `src/run_validation.py`. Imputer hyperparameters are at the top of `src/imputers.py`. Both are recorded in each run's `config.json`.
 3. Plots.
    ```bash
-   python -m src.plot_validation output/validation/<YYYYMMDD_HHMMSS>
+   python -m src.plot_validation output/validation/<YYYYMMDD_HHMMSS> paper/figures
    ```
+4. Export the scores to the tracked `results/` folder.
+   ```bash
+   python -m src.export_results output/validation/<YYYYMMDD_HHMMSS>
+   ```
+   `scores.csv` has one row per mechanism, method, missingness level and repeat; `summary.csv` has the mean and standard deviation over repeats (as plotted).
+5. Significance tests (paired t-test of winner vs runner-up per cell, Holm–Bonferroni per metric).
+   ```bash
+   python -m src.significance
+   ```
+   Writes `results/significance.csv` and the paper's tables in `paper/tables/`.
+6. RSHM eigenvalue diagnostic (appendix). Runs on its own seed and takes a few minutes.
+   ```bash
+   python -m src.rshm_diagnostics
+   ```
+   Writes `results/rshm_flattening.csv` (one-pass deletion/imputation shift decomposition) and `paper/figures/rshm_flattening.png`. Steps can be run separately with `flattening` or `plot`.
 
 ## Citing
 

@@ -7,3 +7,5 @@ __pycache__
 .DS_Store
 .vscode
 .env
+/.claude
+/paper_b
