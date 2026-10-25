@@ -1,0 +1,163 @@
+% ============================================================
+% PAPER B — Population PCA of STELLARHOSTS (science application)
+% Venue: science journal (AJ / MNRAS / PASP). Goal: stretch, December 2026.
+% Sibling: swrf_methods.tex (Paper A, methods) -- cited for SWRF-Impute and RSHM.
+%
+% SKELETON ONLY: headers, labels and source pointers. No text moved yet.
+% "Source: Lxxx" = preprint.tex line numbers; "App Lxxx" = appendix_tables.tex,
+% as of the 2026-09-12 working tree. They go stale once preprint.tex is edited.
+% "NEW" = text (or analysis) that does not exist yet.
+% ============================================================
+\documentclass[preprint,longauthor]{aastex631}
+\usepackage{amsmath}
+\usepackage[table]{xcolor}   % cell coloring in appendix tables
+\usepackage{colortbl}        % \cellcolor support
+
+\begin{document}
+\title{TODO: Population-Level PCA of the STELLARHOSTS Catalog}
+\author{Agastya Gaur}
+\affiliation{University of Illinois at Urbana Champaign}
+
+\begin{abstract}
+  % Source: second half of the current abstract (L12, from "Applying SWRF-Imputed
+  % Rubin-pooled PCA...").
+\end{abstract}
+
+\tableofcontents
+
+% ============================================================
+\section{Introduction}
+\label{sec:intro}
+
+\subsection{Stellar Parameters and Planet Occurrence}
+\label{subsec:occurrence}
+% Source: L21--33.
+
+\subsection{Detection Bias in Confirmed-Host Catalogs}
+\label{subsec:detection-bias}
+% Source: L35.
+
+\subsection{PCA in Exoplanet and Stellar Astronomy}
+\label{subsec:pca-astro}
+% Source: L45--55.
+
+\subsection{Incomplete Catalogs and Imputation}
+\label{subsec:imputation-background}
+% Source: condensed L59--69; L94 (imputation in astronomy);
+% L96--97 (ensemble imputation vs PPCA / missMDA). Pointer to Paper A.
+
+\subsection{This Work}
+\label{subsec:this-work}
+% Source: L37--39 (stellar parameters only, no occurrence claims) + research question.
+
+% ============================================================
+\section{Data}
+\label{sec:data}
+
+\subsection{NASA STELLARHOSTS Catalog}
+\label{subsec:stellarhosts_data}
+% Source: L105--137. Cleaning -> Appendix A.
+
+\subsection{Catalog Missingness}
+\label{subsec:catalog-missingness}
+% Source: NaN table L219--246 (tab:nan_distribution);
+% observed vs RSHM-implied missingness table L773--791 (tab:catalog_missingness).
+
+% ============================================================
+\section{Methods}
+\label{sec:methods}
+
+\subsection{Principal Component Analysis}
+\label{subsec:pca}
+% Source: L209--217.
+
+\subsection{NaN Limit and Complete-Case PCA}
+\label{subsec:cc-pca}
+% Source: L219, L249; feature-set table L597--613 (tab:cc_coverage).
+
+\subsection{Imputation}
+\label{subsec:imputation}
+% Source: SWRF configuration L765 (5 chains x 4 matrices);
+% validated-regime argument L773 (cite Paper A); MICE cross-check L765.
+
+\subsection{Pooled PCA}
+\label{subsec:imputed-pca}
+% Source: sign alignment L254--263.
+% NEW: proper Rubin's rules -- current "Rubin-pooled" is between-draw spread only;
+% add within-imputation variance (e.g. bootstrap PCA).
+
+\subsection{Robustness Test}
+\label{subsec:robustness}
+% NEW: planted-signal test. Plant a known sy_pnum loading in the synthetic
+% population, apply RSHM, impute, check whether the loading survives.
+% Addresses: sy_pnum is never imputed, so imputation noise alone attenuates its loadings.
+
+% ============================================================
+\section{Results}
+\label{sec:results}
+
+\subsection{Complete-Case PCA}
+\label{subsec:cc-pca-results}
+% Source: L614--653 (incl. fig:cc_vs_imputed_eigval_gap).
+
+\subsection{Imputed PCA Overview}
+\label{subsec:imputed-overview}
+% Source: L765--767.
+
+\subsection{Eigenvalue Gap Closure}
+\label{subsec:gap-closure}
+% Source: L769--771.
+
+\subsection{Age--Metallicity Relation at $\tau = 0.60$}
+\label{subsec:amr}
+% Source: L793--797.
+
+\subsection{Degenerate Subspace and the Planet-Count--Star-Count Axis}
+\label{subsec:degenerate}
+% Source: L799--807.
+% Possible NEW: permutation-aware pooling (senior thesis chapter 5).
+
+\subsection{Planet-Count Decoupling}
+\label{subsec:pnum-decoupling}
+% Source: L809--815.
+
+% ============================================================
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Planet-Count Decoupling: Selection versus Occurrence}
+\label{subsec:discussion-pnum}
+% Source: L820--831.
+
+\subsection{Why SWRF-Impute and MICE Disagree}
+\label{subsec:discussion-methods}
+% Source: science sentences cut from Paper A (end of L838, end of L843); L807 mechanism.
+
+\subsection{Limitations}
+\label{subsec:limitations}
+% Source: linear PCA L53--55; more data L831.
+% NEW: robustness caveats from Sec. 3.5.
+
+% ============================================================
+\section{Conclusion}
+\label{sec:conclusion}
+% Source: L853.
+
+% ============================================================
+\appendix
+
+\section{STELLARHOSTS Catalog Cleaning}
+\label{app:cleaning}
+% Source: L139--150.
+
+\section{Physical Bounds}
+\label{app:bounds}
+% Short table citing Paper A. Source: App L9--42.
+
+\section{PCA Loading Tables}
+\label{app:pca}
+% Source: App L352--end (tab:pca_tau040 ... tab:pca_tau080b).
+
+\bibliography{ref}
+
+\end{document}

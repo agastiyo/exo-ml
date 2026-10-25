@@ -1,0 +1,16 @@
+\begin{table}
+  \centering
+  \small
+  \begin{tabular}{lcccccc}
+    \hline
+    \textbf{Mechanism} & $0.1$ & $0.2$ & $0.3$ & $0.4$ & $0.5$ & $0.6$ \\
+    \hline
+    MCAR & SWRF & SWRF & kNN$\times$KDE & \cellcolor{green!30}kNN$\times$KDE & SWRF & MICE \\
+    MAR & MICE & MICE & kNN$\times$KDE & MICE & \cellcolor{green!30}MICE & \cellcolor{green!30}MICE \\
+    MNAR & kNN$\times$KDE & kNN$\times$KDE & \cellcolor{green!30}MICE & \cellcolor{green!30}MICE & \cellcolor{green!30}MICE & \cellcolor{green!30}MICE \\
+    RSHM & MICE & MICE & MICE & \cellcolor{green!30}MICE & MICE & SWRF \\
+    \hline
+  \end{tabular}
+  \caption{Method with the lowest mean $|C_{\mathrm{IQR}} - 0.5|$ in each mechanism--fraction cell. Green cells mark a significant win over the runner-up (paired $t$-test over the 30 shared realizations, Holm--Bonferroni corrected across the 24 cells, $\alpha = 0.05$).}
+  \label{tab:significance-iqr-coverage}
+\end{table}

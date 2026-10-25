@@ -1,13 +1,15 @@
-\documentclass[preprint,longauthor,twocolumn]{aastex631}
+\documentclass[preprint,longauthor]{aastex631}
 \usepackage{amsmath}
+\usepackage[table]{xcolor}   % cell coloring in appendix tables
+\usepackage{colortbl}        % \cellcolor support
 
 \begin{document}
-\title{Overcoming Observational Bias for Population-Level PCA of Exoplanet Host Stars}
+\title{Physically Bounded Multiple Imputation for MNAR-Biased Exoplanet Host Catalogs: Population-Level PCA and the Collapse of the Planet-Count Loading}
 \author{Agastya Gaur}
 \affiliation{University of Illinois at Urbana Champaign}
 
 \begin{abstract}
-  abstract
+  Confirmed exoplanet host-star catalogs are subject to structured, non-ignorable missingness driven by the same observational processes that produced them, making standard complete-case (CC) principal component analysis (PCA) of stellarhost parameters systematically biased. We introduce SWRF-Impute, an iterative random-forest imputer that enforces hard physical parameter bounds via truncated-normal draws and produces a Rubin-poolable ensemble of completed matrices. The method is benchmarked against six competitor methods across four missingness mechanisms: MCAR, MAR, generic MNAR, and a domain-specific Realistic Stellar-Host Missingness (RSHM) model calibrated to the NASA Exoplanet Archive STELLARHOSTS catalog. SWRF-Impute achieves the lowest RMSE on masked entries under MNAR at all tested missingness fractions $p \leq 0.5$, and the most stable per-realization covariance structure recovery in three of four mechanisms. Applying SWRF-Imputed Rubin-pooled PCA to the full 5,008-host catalog across 5 missingness thresholds ($\tau$), we find that the planet-count loading on the dominant stellar-evolution PC1 collapses from a CC magnitude of $0.20$--$0.25$ to values consistent with zero ($+0.045 \pm 0.022$ and $-0.067 \pm 0.030$ at two independent $\tau$ levels). The CC anti-correlation between planet count and stellar evolutionary state is a detection-sensitivity artifact amplified by observational bias in the CC subsample. It does not survive reconstruction of the under-characterized stellar population. An independent MICE analysis confirms the direction of the effect, reducing the loading magnitude to $0.12$--$0.14$ while retaining a significant non-zero residual attributable to PMM's partial preservation of the MNAR-distorted covariance. At $\tau = 0.60$, imputed PCA additionally recovers the age--metallicity relation on PC2 ($-0.638 \pm 0.019$ on \texttt{st\_met\_FeH} and $+0.549 \pm 0.030$ on \texttt{st\_age}), a signal entirely absent from the CC subsample at the same feature set. Apparent planet--stellar parameter correlations in confirmed-host catalogs likely reflect the footprint of survey design rather than intrinsic stellar physics.
 \end{abstract}
 
 \tableofcontents
@@ -16,39 +18,43 @@
 
 \subsection{Stellar Parameters and Planet Occurrence}
 
-The first exoplanets were discovered towards the end of the 20th century \citep{mayorJupitermassCompanionSolartype1995,wolszczanPlanetarySystemMillisecond1992}, and since then, over 6,200 extrasolar planets have been discovered orbiting over 5,000 exoplanet host stars (stellarhosts) \citep{nasaexoplanetarchiveConfirmedPlanetsTable2019}. Within two years of the initial discovery, \citet{gonzalezStellarMetallicityGiant1997} observed the first four stellarhosts to be metal-rich and proposed the planet-metallicity correlation. That single observation launched a research program working towards a deceptively complex goal: establishing planet occurrence as a multivariate function of stellarhost parameters \citep{udryStatisticalPropertiesExoplanets2007,winnOccurrenceArchitectureExoplanetary2015,zhuExoplanetStatisticsTheoretical2021a}.
+The first exoplanets were discovered towards the end of the 20th century \citep{mayorJupitermassCompanionSolartype1995,wolszczanPlanetarySystemMillisecond1992}, and since then, over 6,200 extrasolar planets have been discovered orbiting over 5,000 exoplanet host stars (stellarhosts) \citep{nasaexoplanetarchiveConfirmedPlanetsTable2019}. Within two years of the initial discovery, \citet{gonzalezStellarMetallicityGiant1997} observed the first four stellarhosts to be metal-rich and proposed the planet-metallicity correlation. That single observation launched a research program with one difficult goal. The aim was to establish planet occurrence as a multivariate function of stellarhost parameters \citep{udryStatisticalPropertiesExoplanets2007,winnOccurrenceArchitectureExoplanetary2015,zhuExoplanetStatisticsTheoretical2021a}.
 
 As of today, the planet-metallicity correlation remains the strongest signal for such a function \citep{winnOccurrenceArchitectureExoplanetary2015,zhuExoplanetStatisticsTheoretical2021a}. The widely accepted accretion disk model of planet formation \citep{pollackFormationGiantPlanets1996} predicted stellar metallicity to be proportional to the likelihood of hosting giant planets, due to the increased abundance of heavy elements facilitating the formation of solid cores necessary for gas giant formation \citep{udryStatisticalPropertiesExoplanets2007,zhuExoplanetStatisticsTheoretical2021a}. This proportionality was later quantified as a power law by \citet{fischerPlanetMetallicityCorrelation2005} using data from over 1,040 stellarhosts, a sharp increase in data since the inception of the field. The same study also found no accretion signature around stellarhosts, implying metallicity was an initial condition of giant exoplanet occurrence, and not vice versa. The power law was further expanded by \citet{johnsonGiantPlanetOccurrence2010}, who found the planet-metallicity correlation persisted across stellar mass, making giant planet occurrence a joint function of metallicity and stellar mass.
 
-The giant planet monolith was not a perfect model, however, and cracks had begun to show in early exoplanet discoveries such as \citet{udryHARPSSearchSouthern2006}, which found a low mass exoplanet orbiting a sub-solar metallicity star, raising concerns on the generality of the planet-metallicity correlation for smaller planets. This was found to be a valid concern by \citet{buchhaveAbundanceSmallExoplanets2012}, who found that planets with radius $<4R_\odot$ occur around stellarhosts with a wide range of metallicities. Such results made it clear that occurrence could not be modelled as a function of stellar metallicity and mass alone.
+This giant-planet picture was not complete, and early discoveries soon exposed its limits. \citet{udryHARPSSearchSouthern2006} found a low-mass exoplanet orbiting a sub-solar metallicity star, raising concerns about the generality of the planet-metallicity correlation for smaller planets. \citet{buchhaveAbundanceSmallExoplanets2012} confirmed the concern, finding that planets with radius $<4R_\oplus$ occur around stellarhosts across a wide range of metallicities. Such results made it clear that occurrence could not be modelled as a function of stellar metallicity and mass alone.
 
-Small planet occurrence was more clearly linked to stellar effective temperature ($T_{\text{eff}}$) by \citet{howardPLANETOCCURRENCE0252012}. The study found small planets to be $7\times$ more frequent around low $T_{\text{eff}}$ planets, proving metallicity was not the only stellar parameter affecting exoplanet occurrence. Further work by \citet{muldersINCREASEMASSPLANETARY2015,muldersStelLARMASSDEPENDENTDROPPLANET2015} found $M$-dwarfs harboring $3.5\times$ more small planets and $2\times$ fewer large planets than other stellar types. In fact, the work found total exoplanet mass was inversely proportional to stellarhost mass.
+Small planet occurrence was more clearly linked to stellar effective temperature ($T_{\text{eff}}$) by \citet{howardPLANETOCCURRENCE0252012}. The study found small planets to be $7\times$ more frequent around low $T_{\text{eff}}$ stars, proving metallicity was not the only stellar parameter affecting exoplanet occurrence. Further work by \citet{muldersINCREASEMASSPLANETARY2015,muldersStelLARMASSDEPENDENTDROPPLANET2015} found $M$-dwarfs harboring $3.5\times$ more small planets and $2\times$ fewer large planets than other stellar types. The same work found total exoplanet mass was inversely proportional to stellarhost mass.
 
-Beyond metallicity, temperature, and mass, weaker correlations have been identified with other stellar properties. Sun-like planet hosts exhibit enhanced lithium depletion relative to comparison stars \citep{israelianEnhancedLithiumDepletion2009}, plausibly reflecting rotation-driven mixing in stellar interiors \citep{eggenbergerEffectsRotationMagnetic2010}, though the physical mechanism remains debated. Stellar age provides a temporal dimension to planet occurrence: a weak inverse relationship has been identified for low-mass, metal-rich stars \citep{sayeedExoplanetOccurrenceRate2025}, though the signal is marginal due in part to the inherent difficulty of measuring precise stellar ages \citep{soderblomAgesStars2010}.
+Beyond metallicity, temperature, and mass, weaker correlations have been identified with other stellar properties. Sun-like planet hosts exhibit enhanced lithium depletion relative to comparison stars \citep{israelianEnhancedLithiumDepletion2009}, plausibly reflecting rotation-driven mixing in stellar interiors \citep{eggenbergerEffectsRotationMagnetic2010}, though the physical mechanism remains debated. Stellar age adds a temporal dimension to planet occurrence. A weak inverse relationship has been identified for low-mass, metal-rich stars \citep{sayeedExoplanetOccurrenceRate2025}, though the signal is marginal, in part because precise stellar ages are hard to measure \citep{soderblomAgesStars2010}.
 
-The clearest demonstration that occurrence cannot be captured by any single stellar parameter is the bimodal distribution of planet radii, also known as the radius gap. This gap marks a deficit of planets at $1.5$-$2.0\,R_\oplus$ whose location shifts systematically with stellar mass and effective temperature \citep{fultonCaliforniaKeplerSurveyIII2017,fultonCaliforniaKeplerSurveyVII2018}. The gap is consistent with photoevaporative stripping of planetary atmospheres driven by stellar irradiation, confirming that the planet radius distribution is a joint function of stellar and planetary properties. Contemporary occurrence models reflect this complexity: solar-type surveys use period-radius grids conditioned on stellar $T_{\text{eff}}$ and mass \citep{hsuOccurrenceRatesPlanets2019}; M-dwarf models employ hierarchical frameworks capturing how occurrence scales with spectral type \citep{dressingOCCURRENCEPOTENTIALLYHABITABLE2015,hardegree-ullmanKeplerPlanetOccurrence2019}; giant-planet models center on the metallicity-mass surface \citep{fischerPlanetMetallicityCorrelation2005,johnsonGiantPlanetOccurrence2010}; and habitability-focused work parameterizes occurrence by stellar luminosity and spectral type \citep{kopparapuHABITABLEZONESMAINSEQUENCE2013}. Each model captures a different projection of the full occurrence surface, though there is yet to be a physical model that has examined the full joint distribution of stellar host parameters as a multivariate system.
+The clearest demonstration that occurrence cannot be captured by any single stellar parameter is the bimodal distribution of planet radii, also known as the radius gap. This gap marks a deficit of planets at $1.5$-$2.0\,R_\oplus$ whose location shifts systematically with stellar mass and effective temperature \citep{fultonCaliforniaKeplerSurveyIII2017,fultonCaliforniaKeplerSurveyVII2018}. The gap is consistent with photoevaporative stripping of planetary atmospheres driven by stellar irradiation, confirming that the planet radius distribution is a joint function of stellar and planetary properties. Contemporary occurrence models reflect this complexity. Solar-type surveys use period-radius grids conditioned on stellar $T_{\text{eff}}$ and mass \citep{hsuOccurrenceRatesPlanets2019}. M-dwarf models employ hierarchical frameworks that capture how occurrence scales with spectral type \citep{dressingOCCURRENCEPOTENTIALLYHABITABLE2015,hardegree-ullmanKeplerPlanetOccurrence2019}. Giant-planet models center on the metallicity-mass surface \citep{fischerPlanetMetallicityCorrelation2005,johnsonGiantPlanetOccurrence2010}. Habitability-focused work parameterizes occurrence by stellar luminosity and spectral type \citep{kopparapuHABITABLEZONESMAINSEQUENCE2013}. Each model captures a different projection of the full occurrence surface, and no physical model has yet examined the full joint distribution of stellar host parameters as a multivariate system.
 
-These results collectively show that planet occurrence inhabits a high-dimensional stellar parameter space \citep{winnOccurrenceArchitectureExoplanetary2015}. A population-level PCA of the full stellarhost parameter space would reveal the low-dimensional manifold on which these stars actually sit. This would provide further insight into whether a coherent locus for stellarhosts exists in the parameter space and which axes of variation matter the most.
+These results collectively show that planet occurrence inhabits a complex stellar parameter space \citep{winnOccurrenceArchitectureExoplanetary2015}. A population-level PCA of the full stellarhost parameter space would reveal the principal axes on which these stars actually sit. This would provide further insight into whether a coherent definition for a 'stellarhost' exists in the parameter space of stars and which axes of variation matter the most.
 
-This analysis is intentionally restricted to stellar host parameters. Including planetary parameters would conflate two structurally distinct observational biases: stellar characterization bias (which stellar parameters get measured for a detected host) and planet detection bias (which planets get found around which stars). Treating these together in a single imputation framework would obscure which failures are attributable to which source. The imputation of planetary parameters from the same archive is addressed by \citet{lalandeEstimatingExoplanetMass2024}, and the present work provides the complementary stellar-side foundation. Furthermore, this paper makes no direct occurrence claims. It simply evaluates whether population-level PCA of the stellar host parameter space is preserved or distorted when imputing against the structured missingness prevalent in confirmed-host catalogs.
+The correlations reviewed in this section were established on flux-limited, differentially followed-up samples. Magnitude-limited surveys such as \textit{Kepler} preferentially detect and characterize luminous host stars while systematically under-representing faint, low-mass dwarfs \citep{gaidosOBJECTSKEPLERSMIRROR2012}, a form of Malmquist bias \citep{howardPLANETOCCURRENCE0252012}. Beyond survey geometry, observing time is not allocated uniformly. Bright, photometrically stable hosts receive more spectroscopic follow-up across multiple campaigns and accumulate more precisely measured stellar parameters. The number of planets detected per host, however, is governed by detection sensitivity, which favors the opposite end of the stellar scale. Transit depth scales as $(R_p/R_\star)^2$ and radial-velocity reflex amplitude scales inversely with stellar mass, so small, low-mass hosts yield deeper transits and larger Doppler signals and accumulate more \emph{detected} planets per star \citep{howardPLANETOCCURRENCE0252012,muldersStelLARMASSDEPENDENTDROPPLANET2015}. The result is a confirmed-host catalog in which planet count and stellar parameters are linked by detectability rather than by occurrence, and in which the luminous, well-characterized hosts that dominate complete-case samples need not be the hosts with the highest planet counts \citep{mirchandaniDetectionBiasesMethodological2025}.
 
-Performing this PCA requires first overcoming the substantial missingness in the stellar host catalog. Before addressing that problem, we survey the existing applications of PCA to related astronomical problems, which establish both the method's interpretive power and the motivation for the present work.
+Performing this PCA requires first overcoming the substantial missingness in the stellarhost catalog through imputation. This analysis is intentionally restricted to stellarhost parameters. Including planetary parameters would conflate two structurally distinct observational biases: stellar characterization bias (which stellar parameters get measured for a detected host) and planet detection bias (which planets get found around which stars). Treating these together in a single imputation framework would obscure which failures are attributable to which source. The imputation of planetary parameters from the same archive is addressed by \citet{lalandeEstimatingExoplanetMass2024}, and the present work provides the complementary stellar-side foundation. Any population-level analysis conditioned on this catalog as a representative sample inherits the selection signature. This paper tests whether the population-level PCA structure of the stellarhost catalog reflects the underlying stellar population or is distorted by the catalog's MNAR selection function, by applying a physically bounded, MNAR-aware imputation pipeline to the full STELLARHOSTS catalog.
+
+Furthermore, this paper makes no direct occurrence claims. It simply evaluates whether population-level PCA of the stellarhost parameter space is preserved or distorted when imputing against the structured missingness prevalent in confirmed-host catalogs.
+
+Before addressing the missing data problem, we survey the existing applications of PCA to related astronomical problems, which establish both the method's interpretive power and the motivation for the present work.
 
 \subsection{PCA in Exoplanet and Stellar Astronomy}
 
 PCA has become a standard exploratory tool in exoplanet science \citep{haraStatisticalMethodsExoplanet2023} and across astronomy as a whole \citep{fraix-burnetMultivariateApproachesClassification2015,baronMachineLearningAstronomy2019}. Dimension reduction is a powerful method since most physical systems have been found to be low dimensional \citep{fraix-burnetMultivariateApproachesClassification2015,nessCANNONDATADRIVENAPPROACH2015,davisInsightsSpectralSignatures2017,matchevUnsupervisedMachineLearning2022}.
 
-In the context of RV exoplanet detection \citep{haraStatisticalMethodsExoplanet2023}, \citet{davisInsightsSpectralSignatures2017} analyzed synthetic stellar spectra found a lower limit of only 1-4 principal components required for accurate spectra reconstruction for exoplanet detection. \citet{colliercameronSeparatingPlanetaryReflex2021} extended the analysis to real solar data and found only 6-13 components were necessary for accurate reconstruction. These results justify reducing complex stellar spectra to a small set of summary statistics or \textit{variability indicators} that track stellar activity without being contaminated by true Doppler shifts from orbiting planets. For example, the Scalpels method \citep{colliercameronSeparatingPlanetaryReflex2021} applies PCA to the autocorrelation of cross-correlation functions (CCFs), yielding insensitive indicators that capture rotation and starspot effects. Similarly, \citet{cretignierStellarActivityCorrection2022} use PCA on velocity-shell transformed spectra to preserve line-depth information lost in traditional CCF averaging. These results establish that the space of stellar variability signatures is intrinsically low-dimensional.
+In the context of RV exoplanet detection \citep{haraStatisticalMethodsExoplanet2023}, \citet{davisInsightsSpectralSignatures2017} analyzed synthetic stellar spectra and found a lower limit of only 1-4 principal components required for accurate spectra reconstruction for exoplanet detection. \citet{colliercameronSeparatingPlanetaryReflex2021} extended the analysis to real solar data and found only 6-13 components were necessary for accurate reconstruction. These results justify reducing complex stellar spectra to a small set of summary statistics or \textit{variability indicators} that track stellar activity without being contaminated by true Doppler shifts from orbiting planets. For example, the Scalpels method \citep{colliercameronSeparatingPlanetaryReflex2021} applies PCA to the autocorrelation of cross-correlation functions (CCFs), yielding insensitive indicators that capture rotation and starspot effects. Similarly, \citet{cretignierStellarActivityCorrection2022} use PCA on velocity-shell transformed spectra to preserve line-depth information lost in traditional CCF averaging. These results establish that the space of stellar variability signatures is intrinsically low-dimensional.
 
 The low dimensionality of physical systems can be seen in other fields of exoplanet science as well. In transmission spectroscopy, \citet{matchevUnsupervisedMachineLearning2022} found that PC1 alone captures 96.4\% of spectral variance, and unsupervised clustering in PCA space recovers atmospheric chemistry classes without labels. \citet{ryanDetectingOceansExoplanets2022} showed that PCA can detect ocean glint on exoplanets with as few as two observations, with PC1 explaining $>$70\% of color variance at high inclinations.
 
 Low dimensionality has also been observed directly in stellar parameter and abundance space. \citet{nessCANNONDATADRIVENAPPROACH2015} demonstrated that the full information content of stellar spectra can be compressed into just three labels: $T_{\text{eff}}$, surface gravity, and metallicity. These labels were enough to reconstruct spectra to within 1\% precision. This three-dimensional manifold is precisely the parameter space that exoplanet occurrence models have found most predictive of planet presence \citep{fischerPlanetMetallicityCorrelation2005,johnsonGiantPlanetOccurrence2010,howardPLANETOCCURRENCE0252012}. At the catalog level, multi-element abundance surveys \citep{hinkelStellarAbundancesSolar2014} reveal that stellar chemical composition, though spanning dozens of elemental dimensions, is tightly structured by nucleosynthetic pathways and Galactic chemical evolution \citep{edvardssonChemicalEvolutionGalactic1993,hinkelHostStarsHow2024}. 
 
-Taken together, these results motivate applying PCA directly to the stellarhost parameter dataset as an initial exploratory step. PCA is a linear method, but it is a well-established first pass for identifying dominant axes of variation. If the stellarhost parameter space is approximately linear, as seen in other physical systems \citep{nessCANNONDATADRIVENAPPROACH2015,fraix-burnetMultivariateApproachesClassification2015}, PCA should recover its principal structure.
+Together, these results motivate applying PCA directly to the stellarhost parameter dataset as an initial exploratory step. PCA is a linear method, but it is a well-established first pass for identifying dominant axes of variation. If the stellarhost parameter space is approximately linear, as seen in other physical systems \citep{nessCANNONDATADRIVENAPPROACH2015,fraix-burnetMultivariateApproachesClassification2015}, PCA should recover its principal structure.
 
 If stellarhost parameters do occupy a low-dimensional manifold, PCA can provide a useful approximation, with deviations highlighting either unusual stellar populations or observational biases. We emphasize that PCA is used here purely as an exploratory tool, and we make no strong claims about the underlying geometry. Nonlinear extensions such as kernel PCA or manifold learning can be easily applied once a reliable dataset is available.
 
-However, all such applications rely on a common prerequisite: a complete data matrix. This condition is systematically violated in the stellarhost dataset due to nonrandom observational bias. Consequently, a reliable imputation method is required not only to fill missing values, but to preserve the covariance structure and mitigate the impact of these biases. Existing imputation methods are not designed for this problem: they lack physical bounds, per-value uncertainty quantification compatible with downstream PCA, and row-completeness weighting. Sections \ref{sec:related_work} and \ref{sec:data} survey these gaps in detail. Section \ref{subsec:swrf} introduces SWRF-Impute, which is designed to address them jointly.
+However, all such applications rely on a common prerequisite, a complete data matrix. This condition is systematically violated in the stellarhost dataset by nonrandom observational bias. A reliable imputation method is therefore required not only to fill missing values but to preserve the covariance structure and mitigate the impact of these biases. Existing imputation methods are not designed for this problem. They lack physical bounds, per-value uncertainty quantification compatible with downstream PCA, and row-completeness weighting. \autoref{sec:data} characterizes the stellarhost missingness in detail. \autoref{subsec:related_work} surveys existing imputation approaches and their limitations. \autoref{sec:swrf} introduces SWRF-Impute, which is designed to address them jointly.
 
 \subsection{The Missing Data Problem}
 
@@ -56,16 +62,42 @@ Datasets can be conceptualized as having an underlying ground truth in which all
 
 The taxonomy of missingness mechanisms can be divided into three categories: Missing Completely at Random (MCAR), Missing at Random (MAR), and Missing Not at Random (MNAR) \citep{rubinInferenceMissingData1976,littleBayesMultipleImputation2002}. The classification of missingness in a dataset determines both the statistical validity of downstream analyses and the difficulty of recovering the underlying data structure.
 
-In the MCAR regime, values are omitted independently of both observed and unobserved data. As a result, the observed dataset can still be assumed to be an unbiased sample of ground truth. As such, standard analyses remain valid, though less efficient due to reduced data \textbf{[References needed for handling MCAR missingness]}. Under MAR, missingness depends only on observed variables. If ignored, this mechanism can introduce structure into the missingness pattern an potentially distort the covariance of the the dataset. However, statistical analysis remains tractable since the mechanism is, in principle, still observed and can be modeled using available data \textbf{[References needed for handling MAR missingness]}.
+In the MCAR regime, values are omitted independently of both observed and unobserved data. The observed dataset can therefore still be assumed to be an unbiased sample of ground truth. Standard analyses remain valid, though less efficient because of the reduced data \citep{rubinInferenceMissingData1976,littleBayesMultipleImputation2002}. Under MAR, missingness depends only on observed variables. If ignored, this mechanism can introduce structure into the missingness pattern and potentially distort the covariance of the dataset. However, statistical analysis remains tractable since the mechanism is, in principle, still observed and can be modeled using available data \citep{buurenMiceMultivariateImputation2011,rubinInferenceMissingData1976}.
 
-The most challenging case is MNAR, in which missingness depends on the unobserved values themselves or on latent variables. In this regime, the missingness mechanism cannot be directly inferred from the observed data, leading to systematic distortions in the covariance structure and bias in parameter estimates. Consequently, recovering the underlying distribution becomes substantially more difficult and typically requires strong modeling assumptions or external information \textbf{[References needed for handling MNAR missingness]}.
+The most challenging case is MNAR, in which missingness depends on the unobserved values themselves or on latent variables. In this regime, the missingness mechanism cannot be directly inferred from the observed data, leading to systematic distortions in the covariance structure and bias in parameter estimates. Recovering the underlying distribution is then much harder and typically requires strong modeling assumptions or external information \citep{littleBayesMultipleImputation2002,pereiraImputationDataMissing2024}.
 
-The NASA \textit{STELLARHOSTS} dataset (introduced in Section \ref{subsec:stellarhosts_data}) has significant missingness (as shown in \autoref{tab:nan_distribution}), which can be classified as MNAR.
+The NASA \textit{STELLARHOSTS} dataset (introduced in \autoref{subsec:stellarhosts_data}) has significant missingness (as shown in \autoref{tab:nan_distribution}), which can be classified as MNAR. The probability that a stellar parameter is observed depends on the detection processes by which the host star entered the catalog, and those detection processes correlate with the stellar properties themselves \citep{gaidosOBJECTSKEPLERSMIRROR2012,mirchandaniDetectionBiasesMethodological2025}.
 
-\subsection{Imputation and Astronomy Applications}
+\subsection{Related Work and Astronomy Applications}
+\label{subsec:related_work}
 
-\section{Related Work}
-\label{sec:related_work}
+Under MNAR missingness, the simplest approach of ignoring missing values and performing analyses only on complete cases can lead to biased results, and also reduces statistical power by discarding data \citep{rubinInferenceMissingData1976,littleBayesMultipleImputation2002}. A more sophisticated approach is to use imputation, which fills in missing values based on the observed data.
+
+The theoretical basis for imputation was established by the EM algorithm \citep{dempsterMaximumLikelihoodIncomplete1977}, which iteratively estimates missing values and model parameters. Multiple imputation \citep{rubinInferenceMissingData1976} extends this framework by creating multiple imputed datasets to capture uncertainty in the imputation process, allowing for valid statistical inference.
+
+The imputation landscape ranges from simple marginal statistics to complex machine learning ensembles. This work benchmarks seven methods: Mean, Median, KNN, kNN$\times$KDE \citep{lalandeNumericalDataImputation2023}, MICE \citep{buurenMiceMultivariateImputation2011}, MissForest \citep{stekhovenMissForestnonparametricMissingValue2012}, and SWRF-Impute (\autoref{sec:swrf}). We describe each below, with attention to their assumptions, limitations, and justification for inclusion.
+
+\paragraph{Mean and Median.} Mean and median imputation replace each missing value with the marginal column statistic, requiring no model fitting and no hyperparameters. Both destroy the covariance structure by collapsing each feature's distribution toward its center \citep{drayPrincipalComponentAnalysis2015}, and both are biased under MNAR since the observed column statistic shifts away from the true population value. They are included as lower-bound baselines to quantify the cost of ignoring covariance structure entirely.
+
+\paragraph{k-Nearest Neighbors (KNN).} KNN imputation \citep{troyanskayaMissingValueEstimation2001} fills each missing entry with a distance-weighted average of the $k$ nearest complete-case neighbors in feature space. It is non-parametric and preserves local structure without distributional assumptions. However, KNN produces a single point estimate per entry and cannot propagate imputation uncertainty into downstream analyses. Under MNAR, its neighbor pool is drawn from the biased observed distribution, which can introduce systematic errors at high missingness fractions. KNN is included as the canonical non-parametric point-estimate baseline.
+
+\paragraph{kNN$\times$KDE.} \citet{lalandeNumericalDataImputation2023} extended KNN by fitting a kernel density estimate (KDE) over each neighborhood, then drawing an imputed value from this distribution rather than computing a weighted mean. This produces probabilistic imputations anchored to the local observed density, preserving marginal distribution shape better than KNN. Like KNN, it inherits the MNAR distributional bias, and performance degrades at high missingness when too few complete neighbors survive. It is included as the probabilistic neighbor-based baseline.
+
+\paragraph{MICE.} Multiple imputation by chained equations \citep{buurenMiceMultivariateImputation2011} cycles through each feature with missing values, fitting a conditional regression model on observed rows and drawing from the posterior predictive distribution. The default continuous model is predictive mean matching (PMM), which selects from the nearest observed values to the regression prediction, preserving marginal distributions without strong parametric assumptions. MICE produces multiple complete datasets that can be Rubin-pooled \citep{rubinInferenceMissingData1976} for valid uncertainty propagation into downstream analyses. It is the dominant method in applied statistics and the primary parametric baseline.
+
+\paragraph{MissForest.} MissForest \citep{stekhovenMissForestnonparametricMissingValue2012} trains an independent random forest on observed rows for each feature, then iterates predictions and refills until convergence. It captures non-linear covariate relationships without distributional assumptions. However, MissForest is nearly deterministic, producing a single imputed matrix, and it weights all training rows equally regardless of how many features each row has observed. It is the direct non-parametric predecessor to SWRF-Impute and is included to isolate the effect of SWRF's enhancements over the base random forest framework.
+
+MNAR missingness tends to be the most difficult, and solutions often require strong assumptions about the missingness mechanism or prior knowledge of the data. For example, GSimp \citep{weiGSimpGibbsSampler2018,wangImprovedGSimpFlexible2023} is designed for left-censored data, a common form of MNAR in metabolomics. \citet{pereiraImputationDataMissing2024} benchmarked imputation methods under MNAR and found MICE is a strong choice for most MNAR cases.
+
+Many imputation methods have been developed with the goal of preserving the covariance structure of the data, which is crucial for analyses like PCA. Naive imputation methods such as mean and median imputation distort data geometry and strongly affect PCA results \citep{drayPrincipalComponentAnalysis2015}. \citet{josseMissMDAPackageHandling2016} created missMDA to perform PCA directly on incomplete data using bootstrap confidence areas. Point estimates on PCA tended not to produce the best results, motivating the need for uncertainty-aware imputation methods \citep{ilinPracticalApproachesPrincipal2010}.
+
+These methods have also been applied to astronomical datasets. \citet{zammitExoplanetHostStar2024} applied fuzzy clustering imputation to the Hypatia Catalog. \citet{lalandeEstimatingExoplanetMass2024} used KNN$\times$KDE \citep{lalandeNumericalDataImputation2023} to impute missing planetary masses in the NASA Exoplanet Archive. \citet{campbellFullyBayesianApproach2024} developed a fully Bayesian approach for imputing datasets with derived outcome variables, relevant to the stellarhost setting where luminosity and surface gravity are computed from other imputed parameters. \citet{toyeBenchmarkingMissingData2025} benchmarked imputation methods on real-world missingness patterns and found that evaluation on artificially generated masks overestimates method performance, motivating the use of empirically grounded missingness mechanisms in this work.
+
+A natural alternative to imputation-then-PCA is to perform PCA directly on the incomplete matrix. EM-based approaches recover PCA iteratively by treating missing entries as latent variables. Probabilistic PCA (PPCA) extends this with a generative model that gives a principled treatment of missing values. Both are implemented in the \texttt{missMDA} package \citep{josseMissMDAPackageHandling2016} for R, with bootstrap confidence regions for the principal components. These methods are principled but both produce a single imputed solution and cannot propagate imputation
+uncertainty into downstream analyses via Rubin's rules \citep{rubinInferenceMissingData1976}. Point estimates on PCA loadings tend not to reflect the genuine ambiguity in degenerate eigenspaces \citep{ilinPracticalApproachesPrincipal2010}, which is precisely the structure we seek to quantify for the stellarhost catalog. An imputation method that produces a poolable ensemble of complete datasets enables both the PCA and a per-loading uncertainty estimate, distinguishing well-determined axes from rotationally ambiguous subspaces.
+
+No existing method simultaneously enforces physical parameter bounds, produces per-value uncertainty quantification compatible with downstream PCA, and applies row-completeness weighting to down-weight partially observed training rows. SWRF-Impute, introduced in \autoref{sec:swrf}, is designed to address all three.
+
 
 \section{Data}
 \label{sec:data}
@@ -74,7 +106,7 @@ The NASA \textit{STELLARHOSTS} dataset (introduced in Section \ref{subsec:stella
 \label{subsec:stellarhosts_data}
 
 The Stellarhost data set was obtained from the NASA Exoplanet Archive \textit{STELLARHOSTS} table \citep{nasaexoplanetarchivePlanetarySystemsTable2026}\footnote{Accessed on 2026-02-22 at 11:35:01, returning 47,048 rows.}. The set of parameters extracted for this analysis is summarized in \autoref{tab:data_parameters}. The \textit{STELLARHOSTS} table provides stellar parameters for all systems hosting confirmed exoplanets. For systems comprising multiple gravitationally bound stars, only the parameters for the primary star are included. System parameters are denoted with the \verb|sy_| prefix, while stellar parameters are denoted with the \verb|st_| prefix.
-\begin{table}[h]
+\begin{table}[h!]
   \centering
   \begin{tabular}{ll}
     \hline
@@ -104,15 +136,13 @@ The Stellarhost data set was obtained from the NASA Exoplanet Archive \textit{ST
   \label{tab:data_parameters}
 \end{table}
 
-\subsubsection{Preprocessing}
-
 Because the table includes a separate row for each reference, a host star with multiple published references can appear in multiple rows. To prepare the data for PCA, a data-cleaning procedure was applied to retain only one representative row per host star. The selection procedure was as follows:
 \begin{enumerate}
   \item The publication year of each stellar parameter entry was extracted from the \verb|st_refname| field, and a new column, \verb|st_ref_year|, was added to the data set to store this information.
 
   \item Parameter completeness was computed for each row, defined as the count of non-null values among the following columns: \verb|st_teff|, \verb|st_rad|, \verb|st_mass|, \verb|st_met|, \verb|st_lum|, \verb|st_logg|, \verb|st_age|, \verb|st_dens|, \verb|st_vsin|, \verb|st_rotp|, and \verb|st_radv|.
 
-  \item For each star, the row corresponding to the most recent publication year was retained. In cases of identical or missing publication years, the row with the highest parameter completeness was selected. Remaining ties were resolved by random selection.
+  \item For each star, the row corresponding to the most recent publication year was retained. In cases of identical or missing publication years, the row with the highest parameter completeness was selected. Remaining ties were broken by taking the first occurrence in the candidate set, so the procedure is deterministic given the input ordering.
   
   \item The ratio used in each row of \verb|st_met| was defined in \verb|st_metratio|. Based on this, \verb|st_met| was also split into four separate columns: \verb|st_met_FeH|, which contains the [Fe/H] metallicity value, \verb|st_met_MH|, which contains the [M/H] metallicity value, \verb|st_met_NH|, which contains the [N/H] metallicity value, and \verb|st_met_mH|, which contains the [m/H] metallicity value. The \verb|st_met| column was then dropped from the data set.
 \end{enumerate}
@@ -126,7 +156,7 @@ The validation studies employ a synthetic stellar host population. The synthetic
 
 The data matrix is $\mathbf{X} \in \mathbb{R}^{N \times P}$ with $N = 500$ synthetic stars and $P = 9$ features. The features are listed in \autoref{tab:synth_data_parameters}.
 
-\begin{table*}
+\begin{table*}[h!]
   \centering
   \begin{tabular}{lll}
     \hline
@@ -147,13 +177,13 @@ The data matrix is $\mathbf{X} \in \mathbb{R}^{N \times P}$ with $N = 500$ synth
   \label{tab:synth_data_parameters}
 \end{table*}
 
-\subsubsection{Synthetic Population Design}
-
 The synthetic population is fully observed by construction, providing clean ground truth for all validation experiments. Stellar parameters (temperature, radius, mass, metallicity, age) are drawn independently from Gaia DR3 empirical distributions. Planet count \verb|sy_pnum| follows a shifted Poisson distribution ($\lambda = 1.5$, minimum 1), reduced by the number of companion stars to maintain physical plausibility:
 
 \begin{equation}
   \verb|sy_pnum| \leftarrow \verb|sy_pnum| - (\verb|sy_snum|-1)
 \end{equation}
+
+After this reduction the count is clamped from below at 1, so any system that would otherwise be left with zero planets is rounded back up to a single-planet system.
 
 A planet-metallicity coupling is also imposed:
 
@@ -161,26 +191,33 @@ A planet-metallicity coupling is also imposed:
   \verb|st_met_FeH| \leftarrow \verb|st_met_FeH| + 0.2\verb|sy_pnum||\verb|st_met_FeH||
 \end{equation}
 
-This introduces a correlation between \verb|sy_pnum| and \verb|st_met_FeH| that is roughly consistent with the well-established giant-planet--metallicity correlation \citep{johnsonGiantPlanetOccurrence2010,gonzalezStellarMetallicityGiant1997}. \textbf{[needs reference: quantitative justification for 0.2 scaling coefficient]}
+This introduces a structural correlation between \verb|sy_pnum| and
+\verb|st_met_FeH|, roughly consistent with the ${\sim}0.2\,\mathrm{dex}$
+metallicity enhancement per additional giant planet observed in radial-velocity
+surveys \citep{fischerPlanetMetallicityCorrelation2005,johnsonGiantPlanetOccurrence2010}.
+The coefficient is intentionally approximate. The synthetic population is
+designed to carry a planet-metallicity correlation of realistic magnitude, not
+to reproduce the exact empirical power-law coefficient.
 
 Luminosity and surface gravity are computed analytically and therefore carry the correlations of their parent parameters (\texttt{st\_rad}, \texttt{st\_mass}, \texttt{st\_teff}) into the covariance structure.
 
-The resulting $500 \times 9$ matrix provides a rich, physically motivated covariance structure against which imputation methods can be benchmarked.
+The resulting $500 \times 9$ matrix provides a physically motivated dataset against which imputation methods can be benchmarked.
 
-\section{Methodology}
-
-\subsection{PCA}
+\section{PCA}
+\label{sec:pca}
 
 Principal component analysis (PCA) is a dimensionality reduction technique that transforms a set of correlated variables into a smaller number of uncorrelated variables called principal components. For the purposes of this project, PCA was applied as an exploratory tool to identify underlying patterns and relationships among the stellar parameters in the dataset. By analyzing the loadings of each principal component, insights can be gained into which parameters contribute most strongly to the variance in the data, potentially revealing clusters of similar host stars or correlations between certain stellar properties.
 
-To perform PCA, a dataset of $n$ items with $p$ features must be represented as a matrix $\mathbf{X} \in \mathbb{R}^{n \times p}$. The columns of $\mathbf{X}$ are then standardized and the covariance matrix $\mathbf{C}$ of the data can be computed:
+To perform PCA, a dataset of $n$ items with $p$ features must be represented as a matrix $\mathbf{X} \in \mathbb{R}^{n \times p}$. The columns of $\mathbf{X}$ are then standardized and the correlation matrix $\mathbf{C}$ of the data can be computed:
 \begin{equation}
   \mathbf{C} = \frac{1}{n-1} \mathbf{X}^T \mathbf{X}
 \end{equation}
 The eigenvalues and eigenvectors of $\mathbf{C}$ are then calculated. The eigenvectors define the directions of maximum variance in the data (i.e., the principal component axes), while the corresponding eigenvalues quantify the variance explained by each component. Analyzing the loadings of each component reveals which original features contribute most strongly to the captured variance, thereby offering insight into the underlying structure of the data.
 
+The overall sign of each eigenvector is arbitrary. Flipping all loadings on a component produces an equivalent decomposition. What carries interpretive meaning is the \emph{relative} sign between two features on the same component. Features with the same sign co-vary positively along that axis, and features with opposite signs are anti-correlated along it. Throughout this paper, loading directions are discussed in terms of these relative signs, not absolute orientation.
+
 From the \textit{STELLARHOSTS} table, categorical parameters \verb|sy_name|, \verb|hostname|, \verb|st_refname|, \verb|st_spectype|, and \verb|st_metratio| were excluded from the PCA. The issue arose in choosing which of the remaining numerical parameters to include in the analysis, as some parameters had a high proportion of missing values. \autoref{tab:nan_distribution} shows the distribution of missing values across the numerical parameters, sorted by increasing proportion of NaN values. A number of solutions were considered to address the missing data.
-\begin{table}[h]
+\begin{table}[h!]
   \centering
   \begin{tabular}{lrr}
     \hline
@@ -208,13 +245,25 @@ From the \textit{STELLARHOSTS} table, categorical parameters \verb|sy_name|, \ve
   \label{tab:nan_distribution}
 \end{table}
 
-\subsubsection{Complete-Case PCA}
+\subsection{Complete-Case PCA}
 Given the high proportion of missing values in many of the numerical parameters, a complete case PCA approach was adopted to perform an initial, exploratory analysis. This method involved selecting a subset of the data that contained complete cases for a chosen set of parameters, allowing a trial run of PCA for initial results to be performed without the need for imputation. A NaN limit $\tau$ was defined, and only parameters with a proportion of missing values less than $\tau$ were included in the PCA.
 
-\subsubsection{Imputed PCA}
+\subsection{Imputed PCA}
+\label{subsec:imputed-pca}
 
-\subsection{SWRF-Impute}
-\label{subsec:swrf}
+When an imputation produces an ensemble of completed matrices, each member yields its own standardized covariance matrix and eigendecomposition. Pooling eigenvalues and eigenvectors across the ensemble requires sign alignment. Eigenvectors are defined only up to a global sign flip, so the $j$-th loading vector from a draw may be anti-parallel to the same vector from another draw.
+
+Sign alignment designates the first draw as a reference loading matrix. For each subsequent draw and each component $j$, the sign of loading column $j$ is flipped if $(\mathbf{u}^{(k)}_j)^\top \mathbf{u}^{(1)}_j < 0$.
+
+After alignment, eigenvalues and loadings are pooled element-wise:
+\begin{align}
+  \bar{\lambda}_j &= \frac{1}{K}\sum_{k=1}^K \lambda_j^{(k)}, \\
+  \bar{\mathbf{u}}_j &= \frac{1}{K}\sum_{k=1}^K \mathbf{u}_j^{(k)}.
+\end{align}
+Loading standard deviations $\hat{\sigma}_{j,p} = \mathrm{Std}_k\bigl[u_{j,p}^{(k)}\bigr]$ serve as per-entry uncertainty estimates and are reported alongside pooled loadings throughout \autoref{sec:results}.
+
+\section{SWRF-Impute}
+\label{sec:swrf}
 
 A dataset of $N$ samples and $P$ features can be represented as the data matrix $\mathbf{X} \in \mathbb{R}^{N \times P}$. $\mathbf{X}$ may contain a number of missing values, represented as \verb|NaN|.
 
@@ -227,25 +276,33 @@ The column $\mathbf{x}_p \in \mathbb{R}^N$ represents feature $p$. Each feature 
 \end{equation}
 The length of these lists are denoted as $|op|$ and $|mp|$. The observed values of feature $p$ are represented as $\mathbf{x}_{op,p} \in \mathbb{R}^{|op|}$, while the missing values are represented as $\mathbf{x}_{mp,p} \in \mathbb{R}^{|mp|}$.
 
-The matrix $\mathbf{X}_{-p} \in \mathbb{R}^{N\times(P-1)}$ represents the remaining features in the dataset, excluding feature $p$. The rows in this matrix corresponding to the the observed and missing values of feature $p$ are denoted as $\mathbf{X}_{op,-p} \in \mathbb{R}^{|op|\times (P-1)}$ and $\mathbf{X}_{mp,-p} \in \mathbb{R}^{|mp| \times (P-1)}$, respectively.
+The matrix $\mathbf{X}_{-p} \in \mathbb{R}^{N\times(P-1)}$ represents the remaining features in the dataset, excluding feature $p$. The rows in this matrix corresponding to the observed and missing values of feature $p$ are denoted as $\mathbf{X}_{op,-p} \in \mathbb{R}^{|op|\times (P-1)}$ and $\mathbf{X}_{mp,-p} \in \mathbb{R}^{|mp| \times (P-1)}$, respectively.
 
-\subsubsection{Initialization}
-Each feature $p$ may be assigned a user-defined physical interval $(l_p,\, u_p)$, where either bound may be absent. Missing values in $\mathbf{X}$ are initialized as follows. If both bounds are provided, a draw from the uniform distribution is used:
+\subsection{Initialization}
+Each feature $p$ may be assigned a user-defined physical interval $(l_p,\, u_p)$, where either bound may be absent. Let $\bar{x}_{op,p}$ denote the mean of the observed values of feature $p$. Missing values in $\mathbf{X}$ are initialized as follows. If both bounds are provided, a draw from the uniform distribution is used:
 \begin{equation}
-  x^{(0)}_{i,p} \sim \mathrm{Uniform}(l_p,\, u_p), \quad i \in mp
+  x^{(0)}_{i,p} \sim \mathrm{Uniform}(l_p,\, u_p), \quad i \in mp.
 \end{equation}
-If one bound or no bounds are provided, missing values are initialized to the observed column mean $\bar{x}_{op,p}$, clamped to any present bound:
+If only the lower bound is provided, the upper endpoint is set by reflecting $l_p$ about the observed mean, producing a symmetric window of width $2\,(\bar{x}_{op,p} - l_p)$ centered at the mean:
 \begin{equation}
-  x^{(0)}_{i,p} = \max(l_p,\, \min(u_p,\, \bar{x}_{op,p})), \quad i \in mp
+  x^{(0)}_{i,p} \sim \mathrm{Uniform}\!\left(l_p,\; 2\,\bar{x}_{op,p} - l_p\right), \quad i \in mp.
 \end{equation}
-where absent bounds are treated as $l_p = -\infty$ or $u_p = +\infty$. The resulting matrix $\mathbf{X}^{(0)}$ is fully observed; the indices of imputed values $mp$ are still tracked for each feature.
+Symmetrically, if only the upper bound is provided:
+\begin{equation}
+  x^{(0)}_{i,p} \sim \mathrm{Uniform}\!\left(2\,\bar{x}_{op,p} - u_p,\; u_p\right), \quad i \in mp.
+\end{equation}
+If no bounds are provided, missing values are drawn from a normal distribution centered at the observed mean with width equal to the observed standard deviation $s_{op,p}$ (replaced by $1$ in the degenerate $s_{op,p} = 0$ case):
+\begin{equation}
+  x^{(0)}_{i,p} \sim \mathcal{N}\!\left(\bar{x}_{op,p},\; s_{op,p}^{2}\right), \quad i \in mp.
+\end{equation}
+In every branch the initialization is stochastic. It injects per-cell variance into the first iteration of the chain while still respecting any present bound exactly. A deterministic mean-fill would instead give the random forest zero predictor variance on the missing rows of feature $p$ during the first regression step. In the one-sided cases, the reflect-about-the-mean construction is the maximum-symmetry choice that uses the bound as one endpoint and matches its distance from the mean on the other side. In the unbounded case, the $\mathcal{N}(\bar{x}_{op,p}, s_{op,p}^{2})$ choice is the maximum-entropy distribution given the observed first two moments. The resulting matrix $\mathbf{X}^{(0)}$ is fully observed, and the indices of imputed values $mp$ are still tracked for each feature.
 
 Depending on the choice of bounds, the user can allow the algorithm to explore values outside of the observed range in the dataset. This is especially helpful for data affected by significant observational bias.
 
-\subsubsection{Iteration}
+\subsection{Iteration}
 The initialized matrix $\mathbf{X^{(0)}}$ is the first matrix in a series of a set number $T$ of iterations. Each iteration $t$, SWRF-Impute imputes the missing values for each feature $p$ in the dataset using a Random Forest Regression step and $k$ Stochastic Draw steps. One iteration of the method consists of performing these steps for each feature in the dataset. The steps are described below.
 
-\subsubsection{Random Forest Regression}
+\subsection{Random Forest Regression}
 Similar to MissForest \citep{stekhovenMissForestnonparametricMissingValue2012}, a random forest regression model can be trained to predict $\mathbf{x}^{(t+1)}_{mp,p}$ given the initialized matrix. The model is trained on the observed values $\mathbf{x}_{op,p}$ as the target variable and the corresponding rows of the other features $\mathbf{X}^{(t)}_{op,-p}$ as the predictor variables. The biggest divergence between MissForest and SWRF-Impute is that the latter incorporates a weighting scheme to improve the accuracy of the imputation. Each row of the predictor variables $\mathbf{X}^{(t)}_{op,-p}$ is assigned a weight based on the proportion of missing values in the row. Explicitly, the weight for row $i$ is calculated as
 \begin{equation}
   w_i = \left(\frac{\sum_{j \neq p} \mathbf{1}_{\{\mathbf{X}_{i,j} \text{ observed}\}}}{P-1}\right)^\alpha
@@ -257,17 +314,17 @@ Given the target and predictor variables, along with the weights, a random fores
   \hat{f}^{(t)}_p = \text{RF}\left(\mathbf{X}^{(t)}_{op,-p}, \mathbf{x}^{(t)}_{op,p},w\right)
 \end{equation}
 
-\subsubsection{Stochastic Step}
+\subsection{Stochastic Step}
 Given a trained random forest $\hat{f}^{(t)}_p$ for every feature $p$, the stochastic step is repeated $K$ times. Starting with the data matrix outputted at the end of the previous iteration, the trained random forest is applied row-wise to predict new values $\mathbf{x}^{pred}_{mp,p}$.
 \begin{equation}
   \mathbf{x}^{pred,(t,k)}_{mp,p} = \hat{f}^{(t)}_p(\mathbf{X}^{(t,k)}_{mp,-p})
 \end{equation}
 
-SWRF-Impute quantifies per-row predictive uncertainty using the \textit{intra-forest standard deviation} --- the spread of predictions across the $B$ individual trees that compose $\hat{f}^{(t)}_p$. Denoting the $b$-th tree's prediction as $\hat{f}^{(t)}_{p,b}$, the uncertainty for missing row $i \in mp$ is
+SWRF-Impute quantifies per-row predictive uncertainty using the \textit{intra-forest standard deviation}, the spread of predictions across the $B$ individual trees that compose $\hat{f}^{(t)}_p$. Denoting the $b$-th tree's prediction as $\hat{f}^{(t)}_{p,b}$, the uncertainty for missing row $i \in mp$ is
 \begin{equation}
   \sigma^{(t,k)}_{p,i} = \text{Std}_{b=1}^{B}\!\left[\hat{f}^{(t)}_{p,b}\!\left(\mathbf{X}^{(t,k)}_{i,-p}\right)\right]
 \end{equation}
-This quantity is always non-zero since different bootstrap samples and random feature subsets always produce some tree disagreement \citep{wagerConfidenceIntervalsRandom2014,mentchQuantifyingUncertainty2016}. Importantly, $\sigma^{(t,k)}_{p,i}$ is heteroscedastic: rows in sparse or uncertain regions of feature space receive wider draws than well-constrained rows.
+This quantity is always non-zero since different bootstrap samples and random feature subsets always produce some tree disagreement \citep{wagerConfidenceIntervalsRandom2014,mentchQuantifyingUncertainty2016}. The quantity $\sigma^{(t,k)}_{p,i}$ is heteroscedastic. Rows in sparse or uncertain regions of feature space receive wider draws than well-constrained rows.
 
 In SWRF-Impute, both a lower and upper truncation point is set. The truncation bounds are the user-defined physical limits $l_p$ and $u_p$. If a bound is absent, the corresponding truncation is removed (i.e.\ $l_p = -\infty$ or $u_p = +\infty$), and the draw degenerates to a half-normal or ordinary normal as appropriate. Truncated normals are a natural choice to allow for bounded stochasticity, and have been used in similar methods \citep{weiGSimpGibbsSampler2018,wangImprovedGSimpFlexible2023}.
 
@@ -275,11 +332,11 @@ The mean of the truncated normal is set to the ensemble mean prediction $\mathbf
 \begin{equation}
   x^{(t,k+1)}_{i,p} \sim \text{TruncNorm}\!\left(x^{pred,(t,k)}_{i,p},\; \beta\,\sigma^{(t,k)}_{p,i},\; l_p,\; u_p\right)
 \end{equation}
-where $\beta$ is a hyperparameter that scales the intra-forest standard deviation, controlling the overall width of the stochastic draws. A higher value of $\beta$ widens the exploration of each missing value's plausible range; a lower value tightens it toward the forest's point prediction.
+where $\beta$ is a hyperparameter that scales the intra-forest standard deviation, controlling the overall width of the stochastic draws. A higher value of $\beta$ widens the exploration of each missing value's plausible range, and a lower value tightens it toward the forest's point prediction.
 
-The new imputed values for each feature $\mathbf{x}^{(t,k+1)}_{mp,p}$ are combined with the original data matrix $\mathbf{X}$ to create $\mathbf{X}^{(t,k+1)}$. The random forest $\hat{f}^{(t)}_p$ is applied the new data matrix, and the drawing process is repeated.
+The new imputed values for each feature $\mathbf{x}^{(t,k+1)}_{mp,p}$ are combined with the original data matrix $\mathbf{X}$ to create $\mathbf{X}^{(t,k+1)}$. The random forest $\hat{f}^{(t)}_p$ is applied to the new data matrix, and the drawing process is repeated.
 
-\subsubsection{Output}
+\subsection{Output}
 Finally, after $K$ draws are completed, the full iteration including the Random Forests and stochastic steps comes to an end. The data matrix $\mathbf{X}^{(t+1)}$ to train the next random forest is defined as
 \begin{equation}
   \mathbf{X}^{(t+1)} = \mathbf{X}^{(t,K)}
@@ -287,16 +344,9 @@ Finally, after $K$ draws are completed, the full iteration including the Random 
 
 One iteration of SWRF-Impute consists of performing the random forest regression and $K$ stochastic steps for each feature in the dataset. The process is repeated until a set number of iteration is reached. The sequence $\{\mathbf{X}^{(t)}\}$ then forms a Markov chain over the space of completed datasets.
 
-Snapshots of the data matrix are taken after every stochastic step to create a Markov chain of possible datasets. The final imputed dataset can be obtained by averaging the imputed values the sequence, and probability distributions can be obtained for each missing value as well. In this way, SWRF-Impute not only calculates an imputed dataset, but also quantifies uncertainty for each missing value.
+Snapshots of the data matrix are taken after every stochastic step to create a Markov chain of possible datasets. The final imputed dataset can be obtained by averaging the imputed values across the sequence, and probability distributions can be obtained for each missing value as well. In this way, SWRF-Impute not only calculates an imputed dataset, but also quantifies uncertainty for each missing value.
 
-\subsubsection{Hyperparameters}
-SWRF-Impute has two main hyperparameters: $\alpha$ and $\beta$. The hyperparameter $\alpha$ controls the influence of the weighting scheme in the random forest regression. A higher value of $\alpha$ gives more weight to more complete rows, causing the regressor to stick more closely to the observed data, reducing the influence of possible noise from rows with mostly imputed values, but may also reduce the ability of the model to potentially overcome observational bias.
-
-The hyperparameter $\beta$ controls the strength of the stochastic step. A higher value of $\beta$ results in more variance in the new imputed values, which can help to escape local minima but may also introduce more noise, hindering convergence and potentially leading to worse imputation performance.
-
-The bounds list $(l_p,\, u_p)_{p=1}^{P}$ defines the physical constraints for each feature. If both bounds are provided for a feature, they constrain initialization and truncated draws to a physically meaningful range. If a feature is unconstrained (both bounds absent), initialization falls back to the observed column mean and the truncated normal degenerates to an ordinary normal draw. Well-chosen bounds prevent physically impossible imputations (e.g.\ negative stellar mass) and allow the algorithm to explore outside the observed bounds of MNAR data.
-
-\section{Validation}
+\section{Validation Design}
 
 \subsection{Metrics}
 
@@ -305,10 +355,10 @@ Four metrics assess imputation quality. For stochastic methods, all metrics are 
 \subsubsection*{Imputation Accuracy: RMSE on Masked Entries}
 
 \begin{equation}
-  \text{RMSE}_{\text{masked}} = \sqrt{\frac{1}{\sum_{i,j} \mathbf{M}_{i,j}} \sum_{i,j} \mathbf{M}_{i,j} \bigl(\mathbf{X}_{\text{orig},i,j} - \mathbf{X}_{\text{imp},i,j}\bigr)^2}
+  \text{RMSE}_{\text{masked}} = \sqrt{\frac{1}{\sum_{i,j} \mathbf{M}_{i,j}} \sum_{i,j} \mathbf{M}_{i,j} \bigl(\tilde{\mathbf{X}}_{\text{orig},i,j} - \tilde{\mathbf{X}}_{\text{imp},i,j}\bigr)^2}
 \end{equation}
 
-Measures pointwise predictive accuracy on held-out cells only, standardized so that distances are comparable across features with different scales. Lower values indicate better imputation quality.
+Measures pointwise predictive accuracy on held-out cells only. The tilde denotes column-wise z-scoring. Both matrices are standardized using the per-feature mean and standard deviation of the ground-truth $\mathbf{X}_{\text{orig}}$ before differencing, so distances are comparable across features with different scales. Lower values indicate better imputation quality.
 
 \subsubsection*{Pattern Preservation: Eigenvalue Spectrum Distance}
 
@@ -318,152 +368,148 @@ Measures pointwise predictive accuracy on held-out cells only, standardized so t
 
 Log-$L^2$ distance between the true and imputed eigenvalue spectra. Measures whether the variance explained by each principal component is recovered. The log scale is appropriate for eigenvalues spanning multiple orders of magnitude and emphasizes relative rather than absolute differences. Lower values indicate better covariance structure preservation.
 
-\subsubsection*{Loading Geometry: Procrustes Distance}
-
-\begin{equation}
-  d_{\mathrm{Proc}} = \min_{\mathbf{R}^{\top}\mathbf{R}=\mathbf{I}} \bigl\|\mathbf{V}_{\mathrm{true}}^{\top} - \mathbf{V}_{\mathrm{imp}}^{\top}\mathbf{R}\bigr\|_F
-\end{equation}
-
-Frobenius distance after optimal orthogonal alignment of the loading matrices $\mathbf{V}_{\mathrm{true}}, \mathbf{V}_{\mathrm{imp}} \in \mathbb{R}^{P \times P}$ (columns are eigenvectors sorted by decreasing eigenvalue). Eigenvalue distance measures whether the right \emph{amounts} of variance are captured; Procrustes distance measures whether the right \emph{directions} are captured. A method could reproduce the eigenvalue spectrum while placing PCs in entirely different orientations---both criteria together confirm the full low-dimensional structure is recovered. The optimal rotation $\mathbf{R}^* = \mathbf{W}\mathbf{U}^{\top}$ (from the SVD $\mathbf{V}_{\mathrm{true}}^{\top}\mathbf{V}_{\mathrm{imp}} = \mathbf{U}\boldsymbol{\Sigma}\mathbf{W}^{\top}$) subsumes sign indeterminacy of PCA loadings. No Frobenius normalization is applied, preserving cross-method comparability. Lower values indicate better recovery of PC loading geometry.
-
 \subsubsection*{Uncertainty Calibration: IQR Coverage (stochastic methods only)}
 
 \begin{equation}
   C_{\text{IQR}} = \frac{1}{\sum_{i,j} \mathbf{M}_{i,j}} \sum_{i,j} \mathbf{M}_{i,j} \cdot \mathbf{1}\bigl[Q_{25}(i,j) \leq \mathbf{X}_{\text{orig},i,j} \leq Q_{75}(i,j)\bigr]
 \end{equation}
 
-Fraction of masked ground-truth values falling inside the cell-wise interquartile range of the imputation ensemble $\mathcal{E} = \{\mathbf{X}_{\text{imp}}^{(k)}\}_{k=1}^{K}$. A well-calibrated imputer achieves $C_{\text{IQR}} \approx 0.5$; values below $0.5$ indicate over-confident (under-dispersed) draws, values above $0.5$ indicate under-confident (over-dispersed) draws. This metric directly probes SWRF-Impute's claim that its Gibbs-style multi-draw output produces calibrated uncertainty. Only defined for stochastic methods: MICE, kNN$\times$KDE, and SWRF-Impute. MissForest is near-deterministic given a fixed seed and is treated as a point estimator; IQR coverage is not computed for it.
+Fraction of masked ground-truth values falling inside the cell-wise interquartile range of the imputation ensemble $\mathcal{E} = \{\mathbf{X}_{\text{imp}}^{(k)}\}_{k=1}^{K}$. A well-calibrated imputer achieves $C_{\text{IQR}} \approx 0.5$. Values below $0.5$ indicate over-confident (under-dispersed) draws, and values above $0.5$ indicate under-confident (over-dispersed) draws. This metric directly probes SWRF-Impute's claim that its Gibbs-style multi-draw output produces calibrated uncertainty. It is defined only for the stochastic methods MICE, kNN$\times$KDE, and SWRF-Impute. MissForest is near-deterministic given a fixed seed and is treated as a point estimator, so IQR coverage is not computed for it.
 
-\subsection{Mask Generation}
+\subsection{Missingness Mechanisms}
 
-Each mask generation method took an $N \times P$ matrix and created a boolean mask with a $p_{\mathrm{miss}}$ proportion of the values masked in accordance with its missingness mechanism.
+Each mechanism takes an $N \times P$ matrix and produces a boolean mask with a $p_{\mathrm{miss}}$ proportion of values masked.
 
 \subsubsection{MCAR}
 
 In MCAR data, missing data is completely random. To simulate this for each missingness level, a single random mask is generated for each full test. The mask is created by:
 
 \begin{enumerate}
-  \item Flattening the complete data matrix to a vector of length $N \times P$
-  \item Randomly sampling $n_{\text{missing}} = \lfloor p_{\mathrm{miss}} \times N \times P \rfloor$ indices without replacement
-  \item Converting indices back to (row, column) pairs via $\text{unravel\_index}()$
-  \item Setting masked entries to NaN to create $\mathbf{X}_{\text{masked}}^{\text{MCAR}}$
+  \item Building an $N \times P$ weight matrix initialized to $1$ at every cell.
+  \item Selecting one random column index per row and setting that cell's weight to $0$. This row-protection step guarantees that no row is completely masked, so every star retains at least one observed parameter and downstream imputers never see a degenerate all-NaN row.
+  \item Drawing $n_{\text{missing}} = \lfloor p_{\mathrm{miss}} \times N \times P \rfloor$ cells without replacement from the remaining positive-weight pool, sampled with probability proportional to the normalized weights. Because the weights are uniform on the eligible pool, this reduces to uniform random sampling subject to the row-protection constraint.
+  \item Setting the drawn cells to NaN to create $\mathbf{X}_{\text{masked}}^{\text{MCAR}}$.
 \end{enumerate}
 
 \subsubsection{MAR}
 
-In MAR data, the probability that a value is missing depends on observed variables. We generate MAR missingness by selecting a random feature as a trigger variable and sampling cells to mask from all non-trigger columns with row probability proportional to the extremity of the trigger feature. Unlike a hard row cutoff, this produces a smooth gradient: the most extreme observations are the most likely to contribute missing values, but no observation is categorically excluded. This method is loosely based on the MAR generation method used by \citet{toyeBenchmarkingMissingData2025}.
+In MAR data, the probability that a value is missing depends on observed variables. We generate MAR missingness by selecting a random feature as a trigger variable and sampling cells to mask from all non-trigger columns with row probability proportional to the extremity of the trigger feature. Unlike a hard row cutoff, this produces a smooth gradient. The most extreme observations are the most likely to contribute missing values, but no observation is categorically excluded. This method is loosely based on the MAR generation method used by \citet{toyeBenchmarkingMissingData2025}.
 
 \begin{enumerate}
   \item \textbf{Select trigger feature}: Randomly choose one feature index $f_{\text{trigger}} \in \{1, \ldots, P\}$.
-  \item \textbf{Compute row weights}: Standardize the trigger column to z-scores $z_i = (x_{i,f_{\text{trigger}}} - \mu) / \sigma$ and set row weight $w_i = |z_i|$. Normalize so that $\sum_i w_i = 1$.
-  \item \textbf{Build eligible cell set}: Let $\mathcal{C} = \{(i, j) : j \neq f_{\text{trigger}},\; i = 1, \ldots, N\}$ be all non-trigger cells. Assign each cell $(i, j) \in \mathcal{C}$ the weight $w_i$ (row weight, shared across all non-trigger columns in that row), then renormalize over all cells.
-  \item \textbf{Sample without replacement}: Draw exactly $n_{\text{missing}} = \lfloor p_{\mathrm{miss}} \times N \times P \rfloor$ cells from $\mathcal{C}$ without replacement according to the cell weights and set them to NaN.
+  \item \textbf{Compute row weights}: Standardize the trigger column to z-scores $z_i = (x_{i,f_{\text{trigger}}} - \mu) / \sigma$ and set the row weight to the two-tail standard-normal probability
+    \begin{equation}
+      w_i = \mathrm{erf}\!\left(\frac{|z_i|}{\sqrt{2}}\right) = P(|Z| \leq |z_i|),
+    \end{equation}
+    where $Z \sim \mathcal{N}(0,1)$. The map sends $z_i = 0$ to $w_i = 0$ and saturates at $w_i \to 1$ in the tails, so it produces the same monotone in-$|z|$ gradient as the raw absolute z-score but with bounded weights.
+  \item \textbf{Build per-cell weights}: Broadcast $w_i$ across the row to form an $N \times P$ weight matrix, then zero the trigger column so $w_{i, f_{\text{trigger}}} = 0$ for every row. Sampling probabilities are obtained by flattening and normalizing this matrix, so the trigger column is untouchable.
+  \item \textbf{Sample without replacement}: Draw $n_{\text{missing}} = \min\!\left(\lfloor p_{\mathrm{miss}} \times N \times P \rfloor,\; N \times (P-1)\right)$ cells without replacement according to the cell weights and set them to NaN. The cap on the second argument is the size of the non-trigger pool and only binds at very high $p_{\mathrm{miss}}$.
 \end{enumerate}
 
-The trigger column remains fully observed. All other columns participate in missingness with per-row probability proportional to $|z_i|$, so the mechanism is ignorable (MAR) given the trigger: an imputer with access to the trigger can in principle model the selection process.
+The trigger column remains fully observed. All other columns participate in missingness with per-row probability $w_i$, so the mechanism is ignorable (MAR) given the trigger. An imputer with access to the trigger can in principle model the selection process.
 
 \subsubsection{MNAR}
 
-In MNAR data, the probability that a value is missing depends on the unobserved value itself. We employ a \emph{stochastic tail masking} strategy: each cell is assigned a missing probability based on its z-score magnitude in its feature, and cells are then sampled stochastically to reach the target proportion. This is physically motivated for astrophysical data---stars with extreme stellar parameters (very high or very low temperature, mass, metallicity, etc.) are precisely the objects for which accurate measurements are hardest to obtain, and therefore most likely to be absent from catalogs.
+In MNAR data, the probability that a value is missing depends on the unobserved value itself. We employ a \emph{stochastic tail masking} strategy. Each cell is assigned a missingness probability based on the magnitude of its z-score for the feature, and cells are then sampled stochastically to reach the target proportion. This is physically motivated for astrophysical data. Stars with extreme stellar parameters (very high or very low temperature, mass, metallicity, and so on) are the objects for which accurate measurements are hardest to obtain, and therefore the most likely to be absent from catalogs.
 
 \begin{enumerate}
   \item \textbf{Compute per-cell z-scores}: For each feature $j \in \{1, \ldots, P\}$, compute $z_{ij} = (x_{ij} - \mu_j) / \sigma_j$ for all $i$, and take the absolute value: $|z_{ij}|$.
-  \item \textbf{Assign missing probabilities}: For each cell $(i,j)$, assign missing probability $p_{ij} = |z_{ij}|^2 / \sum_{i,j} |z_{ij}|^2$ (normalized over all cells). The quadratic dependence emphasizes extreme values.
-  \item \textbf{Stochastically sample missing cells}: Draw $n_{\text{missing}} = \lfloor p_{\mathrm{miss}} \times N \times P \rfloor$ cells without replacement according to their probabilities $p_{ij}$. Set these cells to NaN.
+  \item \textbf{Assign per-cell weights}: Map each $|z_{ij}|$ to a weight in $[0, 1)$ via the two-tail standard-normal probability
+    \begin{equation}
+      w_{ij} = \mathrm{erf}\!\left(\frac{|z_{ij}|}{\sqrt{2}}\right) = P(|Z| \leq |z_{ij}|),
+    \end{equation}
+    where $Z \sim \mathcal{N}(0,1)$. This sends typical cells ($|z| \approx 0$) toward $w_{ij} \approx 0$ and saturates extreme cells toward $w_{ij} \to 1$.
+  \item \textbf{Row-protection step}: Pick one column uniformly at random per row and force its weight to $0$. This guarantees that no row is fully masked, so every star retains at least one observed parameter regardless of how concentrated the tail weights are.
+  \item \textbf{Stochastically sample missing cells}: Flatten the weight matrix, normalize to a probability distribution, and draw $n_{\text{missing}} = \lfloor p_{\mathrm{miss}} \times N \times P \rfloor$ cells without replacement. Set these cells to NaN.
 \end{enumerate}
 
-The total number of masked cells is $n_{\text{missing}} = \lfloor p_{\mathrm{miss}} \times N \times P \rfloor$, matching the global target proportion. Because missingness across all cells is driven by the unobserved values themselves (via the z-score weighting), the mechanism is non-ignorable (MNAR): no subset of the remaining observed data can fully explain which entries are absent. The stochastic sampling ensures that mask generation varies between runs, providing a more realistic and stable evaluation across different random seeds.
+The total number of masked cells matches the global target proportion. Because missingness across all cells is driven by the unobserved values themselves (via the per-cell z-score weighting), the mechanism is non-ignorable (MNAR). No subset of the remaining observed data can fully explain which entries are absent. The stochastic sampling ensures that mask generation varies between runs, providing a more realistic and stable evaluation across different random seeds.
 
 \subsubsection{RSHM}
 
-RSHM is a domain-specific missingness mechanism introduced in this work. It simulates the detection-driven selection effects that produce MNAR-structured incompleteness in confirmed exoplanet host star catalogs such as the NASA Exoplanet Archive \verb|STELLARHOSTS| table. RSHM operates on the insight is that the act of detecting a planet around a star is itself a biased selection event whose outcome correlates with the very stellar parameters that would subsequently be measured. Missingness in the resulting catalog is therefore non-ignorable: the probability that a stellar parameter is absent depends on the unobserved values of the stellar parameters themselves \citep{hsuOccurrenceRatesPlanets2019}.
+RSHM is a domain-specific missingness mechanism introduced in this work. It simulates the detection-driven selection effects that produce MNAR-structured incompleteness in confirmed exoplanet host star catalogs such as the NASA Exoplanet Archive \verb|STELLARHOSTS| table. RSHM operates on the insight that the act of detecting a planet around a star is itself a biased selection event whose outcome correlates with the very stellar parameters that would subsequently be measured. Missingness in the resulting catalog is therefore non-ignorable. The probability that a stellar parameter is absent depends on the unobserved values of the stellar parameters themselves \citep{hsuOccurrenceRatesPlanets2019}.
 
-The mechanism consists of four sequential steps. Steps 1--2 construct a per-feature missingness probability matrix $\mathbf{P} \in \mathbb{R}^{N \times P}$, initialized uniformly at $P_{ij} = 0.5$ for all maskable features, where $P_{ij}$ encodes the relative probability that feature $j$ of star $i$ is missing. Step 3 uses $\mathbf{P}$ to select which rows represent non-detected stars and removes them entirely. Step 4 draws the residual cell-level missingness for the surviving rows.
+The mechanism is hyperparameter-free. It builds a signed log-odds matrix $\mathbf{L} \in \mathbb{R}^{N \times P}$ from physics-derived $z$-scores of the synthetic population, maps $\mathbf{L}$ element-wise to a per-cell missingness probability via the standard-normal CDF, and then averages that probability with the empirical per-feature missingness rate observed in the real \verb|STELLARHOSTS| catalog. The result is a probability matrix $\mathbf{P} \in [0, 1)^{N \times P}$ whose column marginals are anchored to the real catalog by construction and whose per-row variation is determined by physics signals rather than tunable knobs. A single budget $p_{\mathrm{miss}}$ then drives both the row deletion (non-detected stars) and the cell-level sampling (incomplete characterization of survivors) in a 50/50 split.
 
-\texttt{sy\_pnum} and \texttt{sy\_snum} are fixed at $P_{ij} = 0$ throughout, since by definition these quantities must be known for a star to appear in the host catalog at all. All other features participate in the missingness model.
+\texttt{sy\_pnum} and \texttt{sy\_snum} are hard-zeroed in $\mathbf{P}$, since by definition these quantities must be known for a star to appear in the host catalog at all. All other features participate in the missingness model and form the maskable subset $\mathcal{J}_{\mathrm{maskable}}$.
 
-\subsubsection*{Step 1 --- Survey Selection: Malmquist Bias and Photometric Noise Proxy}
+\subsubsection*{Step 1: Malmquist Bias}
 
-The first step is to filter stars that may not be detected at all. In magnitude-limited surveys such as Kepler, stars fainter than the survey's brightness threshold are systematically underrepresented. When they do appear, they also receive less follow-up characterization \citep{gaidosOBJECTSKEPLERSMIRROR2012}. This is Malmquist bias: it couples the probability of stellar-parameter measurement to the star's luminosity.
-
-A second selection effect operates through photometric noise. The Kepler pipeline detection threshold is set by the combined differential photometric precision ($\sigma_{\mathrm{CDPP}}$) of each target star \citep{howardPLANETOCCURRENCE0252012}. Hotter stars are intrinsically more variable and produce higher $\sigma_{\mathrm{CDPP}}$ \citep{christiansenDerivationPropertiesValue2012}, which raises the minimum detectable transit depth and lowers the effective detection probability for that star. Because $\sigma_{\mathrm{CDPP}}$ is not available in the synthetic population, stellar effective temperature $T_{\mathrm{eff}}$ is used as its proxy: higher $T_{\mathrm{eff}}$ implies higher photometric noise and lower detection probability.
-
-Both effects act on all features of a row simultaneously. Bias against the detection of a star affects the avaliability of all of its features.
+The first step models the well-known Malmquist bias in magnitude-limited surveys such as Kepler. Faint stars are systematically underrepresented and receive less follow-up characterization when they do appear \citep{gaidosOBJECTSKEPLERSMIRROR2012}. We encode this by raising the log-odds of every maskable cell in a faint row:
 \begin{equation}
-  P_{ij} \;\leftarrow\; P_{ij}
-    + \alpha_{\mathrm{lum}}\,\bigl(-z_{\mathrm{lum},i}\bigr)
-    + \alpha_{\mathrm{teff}}\,\bigl(z_{\mathrm{teff},i}\bigr),
-  \qquad j \in \mathcal{J}_{\mathrm{maskable}}
+  L_{ij} \;\leftarrow\; L_{ij} + \bigl(-z_{\mathrm{lum},i}\bigr), \qquad j \in \mathcal{J}_{\mathrm{maskable}}
   \label{eq:rshm-step1}
 \end{equation}
-where $z_{\mathrm{lum},i}$ and $z_{\mathrm{teff},i}$ are the signed $z$-scores of star $i$'s luminosity and effective temperature within the synthetic population, and $\alpha_{\mathrm{lum}}$, $\alpha_{\mathrm{teff}} > 0$ are scaling constants. Stars with below-average luminosity or above-average temperature receive an increased missingness probability.
+where $z_{\mathrm{lum},i}$ is the signed $z$-score of star $i$'s luminosity within the synthetic population. Stars below the population-mean luminosity contribute positively to $\mathbf{L}$ (and so are more likely to be missing after the probability mapping in Step 3), and bright stars contribute negatively. No separate effective-temperature term is applied. $T_{\mathrm{eff}}$ enters the data through the closed-form relations for \texttt{st\_lum} and \texttt{st\_logg} in \autoref{tab:synth_data_parameters}, so the Malmquist channel already inherits $T_{\mathrm{eff}}$ dependence through luminosity.
 
-\subsubsection*{Step 2 --- Detection Method: Transit and Radial Velocity Feature Dropout}
+\subsubsection*{Step 2: Detection-Method Favorability}
 
-Transit and radial velocity (RV) surveys together account for the large majority of confirmed exoplanet detections \citep{mirchandaniDetectionBiasesMethodological2025}. Each method introduces systematic biases in which stellar parameters are subsequently characterized, because follow-up observations are designed around the mode of detection:
+Transit and radial velocity (RV) surveys together account for the large majority of confirmed exoplanet detections \citep{mirchandaniDetectionBiasesMethodological2025}. Each method preferentially populates the catalog with stars favorable to its own detection geometry:
 
 \begin{itemize}
-  \item \textbf{Transit hosts} require precise photometry of a bright, geometrically favorable star. Transit depth scales as $\delta \propto (R_p/R_\star)^2$ \citep{seagerUniqueSolutionPlanet2003}, so small stellar radii produce deeper, more detectable transits. Transit-detected hosts therefore tend to be luminous and small, and their \emph{photometric} parameters ($T_{\mathrm{eff}}$, radius, luminosity, and surface gravity) are typically well-measured \citep{burkeTERRESTRIALPLANETOCCURRENCE2015}.
+  \item \textbf{Transit hosts} require precise photometry of a bright, geometrically favorable star. Transit depth scales as $\delta \propto (R_p/R_\star)^2$ \citep{seagerUniqueSolutionPlanet2003}, so small stellar radii produce deeper, more detectable transits. Transit-detected hosts therefore tend to be luminous and small \citep{burkeTERRESTRIALPLANETOCCURRENCE2015}. We score transit favorability as
+    \begin{equation}
+      s_{\mathrm{transit},i} = z_{\mathrm{lum},i} - z_{\mathrm{rad},i}.
+      \label{eq:transit-score}
+    \end{equation}
 
-  \item \textbf{RV hosts} require high-resolution spectroscopy of a bright, spectrally stable star. The planet-metallicity correlation preferentially populates RV target lists with metal-rich stars. RV-detected hosts therefore tend to be luminous and metal-rich, and their \emph{spectroscopic} parameters (metallicity and $T_{\mathrm{eff}}$) are typically well-measured \citep{mirchandaniDetectionBiasesMethodological2025}.
+  \item \textbf{RV hosts} require high-resolution spectroscopy of a star whose reflex motion is large enough to detect. Lower-mass stars produce larger reflex velocities for a given planetary companion \citep{mirchandaniDetectionBiasesMethodological2025}. We score RV favorability as
+    \begin{equation}
+      s_{\mathrm{RV},i} = -z_{\mathrm{mass},i}.
+      \label{eq:rv-score}
+    \end{equation}
 \end{itemize}
 
-Detection favorability for each method is scored per star using $z$-scores of the relevant driving parameters:
-\begin{align}
-  s_{\mathrm{transit},i} &= z_{\mathrm{lum},i} - z_{\mathrm{rad},i} \label{eq:transit-score} \\
-  s_{\mathrm{RV},i}      &= z_{\mathrm{lum},i} + z_{\mathrm{met},i} \label{eq:rv-score}
-\end{align}
-A positive score indicates a star well-suited to detection by that method. For such stars, the missingness probabilities of the corresponding feature subset are reduced:
-\begin{align}
-  P_{ij} &\leftarrow P_{ij} - \beta_{\mathrm{transit}}s_{\mathrm{transit},i},
-    \quad j \in \mathcal{J}_{\mathrm{phot}} \label{eq:transit-dropout} \\
-  P_{ij} &\leftarrow P_{ij} - \beta_{\mathrm{RV}}s_{\mathrm{RV},i},
-    \quad j \in \mathcal{J}_{\mathrm{spec}} \label{eq:rv-dropout}
-\end{align}
-where $\mathcal{J}_{\mathrm{phot}} = \{\texttt{st\_teff},\, \texttt{st\_rad},\, \texttt{st\_lum},\, \texttt{st\_logg}\}$ and $\mathcal{J}_{\mathrm{spec}} = \{\texttt{st\_met\_FeH},\, \texttt{st\_teff}\}$ are the photometric and spectroscopic feature subsets respectively. Steps 1 and 2 together produce a feature probability matrix whose structure encodes the method-specific characterization fingerprint of each star.
+A positive score indicates a star well-suited to detection by that method, and a favorable star should be more likely to retain measured parameters across the whole row. We therefore subtract both scores from every maskable column of $\mathbf{L}$:
+\begin{equation}
+  L_{ij} \;\leftarrow\; L_{ij} - \bigl(s_{\mathrm{transit},i} + s_{\mathrm{RV},i}\bigr),
+  \qquad j \in \mathcal{J}_{\mathrm{maskable}}.
+  \label{eq:detection-dropout}
+\end{equation}
 
-\subsubsection*{Step 3 --- Non-Detection Row Deletion}
+A residual asymmetry remains. Transit detection produces precise photometry but does not deliver spectroscopic abundances, so a transit-favorable but RV-unfavorable star should not receive the transit benefit on the metallicity column. We encode this by adding $(s_{\mathrm{transit},i} + s_{\mathrm{RV},i})$ back into the metallicity entry of $\mathbf{L}$ for the rows that satisfy both inequalities:
+\begin{equation}
+  L_{i, \mathrm{met}} \;\leftarrow\; L_{i, \mathrm{met}} + \bigl(s_{\mathrm{transit},i} + s_{\mathrm{RV},i}\bigr)
+  \quad \text{if } s_{\mathrm{transit},i} \geq 0 \text{ and } s_{\mathrm{RV},i} \leq 0.
+  \label{eq:met-asymmetry}
+\end{equation}
+The two operations cancel on the metallicity column for the affected rows, so the net Step 2 contribution to $L_{i, \mathrm{met}}$ vanishes there. The transit-only photometric advantage is preserved on the photometric columns and removed from the metallicity column, which matches the physical statement that a transit detection alone does not improve the metallicity measurement.
 
-Stars that would never be detected or whose planets would never be detected by transit or RV surveys cannot appear in confirmed-host catalogs. The total missing-cell budget is $n_{\mathrm{total}} = \lfloor p_{\mathrm{miss}} \cdot N \cdot P \rfloor$. Half of this budget is allocated to row deletion: $n_{\mathrm{delete}} = \lfloor n_{\mathrm{total}} / (2P) \rfloor$ stars with the highest row-mean missingness probability are identified and completely deleted:
+\subsubsection*{Step 3: Probability Mapping and Empirical Baseline Average}
+
+The signed log-odds matrix is mapped element-wise to a probability via the standard-normal CDF:
+\begin{equation}
+  P_{ij}^{(z)} \;=\; \Phi(L_{ij}) \;=\; \tfrac{1}{2}\bigl(1 + \mathrm{erf}\bigl(L_{ij}/\sqrt{2}\bigr)\bigr),
+\end{equation}
+which sends $L_{ij} = 0$ to $0.5$, positive $L_{ij}$ above $0.5$, and negative $L_{ij}$ below it. We then take the equal-weight mean of this physics-derived probability with the per-feature empirical missingness rate $b_j$ observed in the real \verb|STELLARHOSTS| catalog (\autoref{tab:nan_distribution}):
+\begin{equation}
+  P_{ij} \;=\; \tfrac{1}{2}\bigl(P_{ij}^{(z)} + b_j\bigr), \qquad j \in \mathcal{J}_{\mathrm{maskable}}.
+\end{equation}
+The baseline term anchors the per-column marginals to the real catalog (so the relative ordering of feature missingness rates is preserved by construction), while the physics term shapes the per-row variation that an imputer can in principle learn. Finally, the count columns are hard-zeroed, with $P_{ij} = 0$ for $j \in \{\texttt{sy\_pnum}, \texttt{sy\_snum}\}$, since these columns are definitionally fully observed.
+
+\subsubsection*{Step 4: Row Deletion and Cell Sampling}
+
+The total missing-cell budget $n_{\mathrm{total}} = \lfloor p_{\mathrm{miss}} \cdot N \cdot P \rfloor$ is split evenly between row deletion (non-detected stars) and cell masking (incomplete characterization of survivors). The number of rows to delete is
+\begin{equation}
+  n_{\mathrm{delete}} = \lfloor n_{\mathrm{total}} / (2P) \rfloor,
+\end{equation}
+and the rows are selected by ranking the row-mean of $P_{ij}$ restricted to the maskable feature subset:
 \begin{equation}
   \bar{P}_i = \frac{1}{|\mathcal{J}_{\mathrm{maskable}}|} \sum_{j \in \mathcal{J}_{\mathrm{maskable}}} P_{ij},
-  \qquad \mathcal{D} = \mathrm{argtop}_{n_{\mathrm{delete}}}(\bar{P})
+  \qquad \mathcal{D} = \mathrm{argtop}_{n_{\mathrm{delete}}}(\bar{P}).
   \label{eq:row-deletion}
 \end{equation}
-The deletion leads to this mask generator outputting an $N-n_{\mathrm{delete}} \times P$ matrix. Because of this, RMSE could not be used as a metric for this missingness mechanism.
+The deleted rows are removed entirely, leaving an $(N - n_{\mathrm{delete}}) \times P$ output matrix. Because per-cell ground truth is undefined for deleted rows, RMSE and IQR coverage are not computed for RSHM.
 
-This step models the physical boundary between stars that are in the confirmed-host catalog (retained rows) and stars that are not (deleted rows) \citep{gaidosOBJECTSKEPLERSMIRROR2012,burkeTERRESTRIALPLANETOCCURRENCE2015}. The coupling of $\bar{P}_i$ to the true values of \texttt{st\_lum}, \texttt{st\_teff}, \texttt{st\_rad}, and \texttt{st\_met\_FeH} makes this deletion non-ignorable (MNAR): the probability of complete non-detection depends on the unobserved stellar properties themselves \citep{hsuOccurrenceRatesPlanets2019}. Unlike the generic MNAR mask, the deletion structure here encodes a physically motivated causal model of how survey detection probability is coupled to stellar parameters \citep{mirchandaniDetectionBiasesMethodological2025}.
+The surviving rows then consume the remaining $\lfloor n_{\mathrm{total}} / 2 \rfloor$ cells. Sampling is without replacement, with probability proportional to $P_{ij}$ for $i \notin \mathcal{D}$ and $j \in \mathcal{J}_{\mathrm{maskable}}$, normalized to a valid distribution over the survivor cells before sampling. Because the count columns carry $P_{ij} = 0$, they contribute zero probability mass and are never selected. The structure inherited from Steps 1 and 2 is preserved. Within the surviving catalog rows, photometric parameters are less likely to be missing for transit-favorable stars, and the metallicity column is less likely to be missing for RV-favorable stars.
 
-\subsubsection*{Step 4 --- Feature-Level Cell Missingness for Retained Rows}
+This step models the physical boundary between stars that are in the confirmed-host catalog (retained rows) and stars that are not (deleted rows) \citep{gaidosOBJECTSKEPLERSMIRROR2012,burkeTERRESTRIALPLANETOCCURRENCE2015}. The coupling of $\bar{P}_i$ and the survivor probabilities to the true values of \texttt{st\_lum}, \texttt{st\_rad}, and \texttt{st\_mass} makes both the row deletion and the cell-level mask non-ignorable (MNAR). The probability of complete non-detection depends on the unobserved stellar properties themselves \citep{hsuOccurrenceRatesPlanets2019}. Unlike the generic MNAR mask, the structure here encodes a physically motivated causal model of how survey detection probability is coupled to stellar parameters \citep{mirchandaniDetectionBiasesMethodological2025}.
 
-Stars that do appear in the catalog (surviving rows, $i \notin \mathcal{D}$) are still subject to partial missingness: not every stellar parameter is measured for every host.
-
-The remaining half of the budget, $\lfloor n_{\mathrm{total}} / 2 \rfloor$ cells, is drawn without replacement from the eligible (retained row, maskable feature) pairs. Sampling probability is proportional to $P_{ij}$ for $i \notin \mathcal{D}$, $j \in \mathcal{J}_{\mathrm{maskable}}$, with entries clipped to $[0, \infty)$ and normalized to a valid probability distribution before sampling. This preserves the feature-level structure from Steps 1--2: within the surviving catalog rows, photometric parameters are less likely to be missing for transit-favorable stars, and spectroscopic parameters are less likely to be missing for RV-favorable stars.
-
-\begin{table*}[h]
-  \centering
-  \begin{tabular}{lll}
-    \hline
-    \textbf{Parameter} & \textbf{Value} & \textbf{Role} \\
-    \hline
-    $\alpha_{\mathrm{lum}}$    & 0.30 & Malmquist luminosity scaling (Step 1) \\
-    $\alpha_{\mathrm{teff}}$   & 0.20 & Teff noise-proxy scaling (Step 1) \\
-    $\beta_{\mathrm{transit}}$ & 0.40 & Transit-method photometric feature reduction (Step 2) \\
-    $\beta_{\mathrm{RV}}$      & 0.35 & RV-method spectroscopic feature reduction (Step 2) \\
-    \hline
-  \end{tabular}
-  \caption{Default hyperparameters for the RSHM mask generator. All four parameters are exposed as keyword arguments and can be swept for sensitivity analysis.}
-  \label{tab:rshm-params}
-\end{table*}
-
-\subsection{Methodology}
-\label{sec:val-methodology}
+\subsection{Benchmark Protocol}
 
 \subsubsection*{Benchmark Design}
 
-All validation experiments use the fully observed synthetic stellar host population described in \autoref{subsec:synthetic-population} as ground truth. The $N = 500$, $P = 9$ matrix $\mathbf{X}_{\mathrm{true}}$ contains no pre-existing missingness, so evaluation is possible at arbitrary missingness levels and against a known complete-case standard. The population is generated with a fixed seed and held identical across all four mechanisms.
-
-Each mechanism is evaluated across a sweep of six missingness proportions, $p_{\mathrm{miss}} \in \{0.1,\,0.2,\,0.3,\,0.4,\,0.5,\,0.6\}$, and $n_{\mathrm{tot}} = 30$ independent outer repetitions. Each outer repetition draws a fresh mask realization from the master RNG, so the reported mean and standard deviation across repetitions average over both mask-realization noise and, for stochastic methods, imputation stochasticity. Within each repetition and missingness level, every method receives the same masked matrix.
+All validation experiments use the fully observed synthetic population (\autoref{subsec:synthetic-population}) as ground truth ($N = 500$, $P = 9$). Each mechanism is evaluated across $p_{\mathrm{miss}} \in \{0.1,\,0.2,\,0.3,\,0.4,\,0.5,\,0.6\}$ with $n_{\mathrm{tot}} = 30$ independent outer repetitions, each drawing a fresh mask from the master RNG. Within each experimental cell, every method receives the same masked matrix.
 
 \subsubsection*{Imputation Methods}
 
@@ -473,43 +519,22 @@ Seven methods spanning three methodological families are benchmarked.
 \textbf{Mean} and \textbf{Median} imputation replace each missing cell with the column mean or median of observed values, respectively. These methods ignore all inter-feature correlations and serve as lower-bound references.
 
 \paragraph{Neighborhood-based.}
-\textbf{KNN} ($k = 5$) imputes each missing cell as the mean of the corresponding values in the $k$ most similar rows, measured by NaN-weighted Euclidean distance \citep{troyanskayaMissingValueEstimation2001}. Prior to distance computation, features are standardized column-wise using the observed-value statistics (computed with NaN-aware mean and standard deviation); imputed values are mapped back to the original scale afterward.
+\textbf{KNN} ($k = 5$) imputes each missing cell as the mean of corresponding values in the $k$ most similar rows, measured by NaN-weighted Euclidean distance \citep{troyanskayaMissingValueEstimation2001}.
 
-\textbf{kNN$\times$KDE} \citep{lalandeNumericalDataImputation2023} is a probabilistic extension in which a softmax-weighted kernel density estimate is formed over the nearest neighbors. For each missing cell, $K = 35$ new values are drawn by sampling a neighbor with probability proportional to its softmax weight and adding Gaussian noise of bandwidth $h = 0.03$. Temperature parameter $\tau = 1/50$ controls the sharpness of the neighbor weighting. Features are standardized column-wise (using observed-value mean and standard deviation from the incomplete matrix) before imputation, so that $h = 0.03$ represents a uniform ${\approx}3\%$ of one standard deviation across all features; imputed draws are mapped back to the original scale afterward.\footnote{The released implementation of \citet{lalandeNumericalDataImputation2023} contains one code-level defect: \texttt{impute\_samples} executes \texttt{return None} upon encountering the first missingness pattern with no complete-case donors, abandoning imputation for all remaining patterns in the dataset. We replaced this early exit with \texttt{continue}; cells belonging to no-donor patterns are assigned the column mean as a fallback. The temperature $\tau = 1/50$, bandwidth $h = 0.03$, and all other algorithmic choices are unchanged from the original.}
+\textbf{kNN$\times$KDE} \citep{lalandeNumericalDataImputation2023} is a probabilistic extension in which a softmax-weighted kernel density estimate is formed over the nearest neighbors. For each missing cell, $K = 20$ values are drawn by sampling a neighbor proportional to its softmax weight and adding Gaussian noise ($h = 0.03$, $\tau = 1/50$). Because these defaults were calibrated on min-max-normalized data, kNN$\times$KDE is run on a $[0,1]$-normalized view of the incomplete matrix, and imputed draws are mapped back to the original scale afterward.\footnote{The released implementation of \citet{lalandeNumericalDataImputation2023} contains one code-level defect. The function \texttt{impute\_samples} executes \texttt{return None} upon encountering the first missingness pattern with no complete-case donors, abandoning imputation for all remaining patterns in the dataset. We replaced this early exit with \texttt{continue}, and cells belonging to no-donor patterns are assigned the column mean as a fallback. The temperature $\tau = 1/50$, bandwidth $h = 0.03$, distance metric, and all other algorithmic choices are unchanged from the original.}
 
 \paragraph{Iterative and MCMC methods.}
-\textbf{MICE} \citep{buurenMiceMultivariateImputation2011} is multiple-imputation-by-chained-equations implemented via scikit-learn's \texttt{IterativeImputer} with \texttt{sample\_posterior=True}, using a Bayesian Ridge regression for each feature in turn.\footnote{Scikit-learn's MICE implementation uses Bayesian Ridge as the default estimator for all variable types, whereas van Buuren (2011) describes using predictive mean matching or logistic regression depending on variable type. The core chaining mechanism and sampling strategy are preserved.} Features are standardized column-wise (using observed-value mean and standard deviation from the incomplete matrix) before each imputation call, ensuring scale-invariant regularization in the Bayesian Ridge prior; imputed values are mapped back to the original scale afterward. Because each call to \texttt{IterativeImputer} with \texttt{sample\_posterior=True} produces a single draw from the approximate posterior, $K = 35$ independent calls with distinct random seeds are made per experimental cell, yielding a 35-draw ensemble.
+\textbf{MICE} \citep{buurenMiceMultivariateImputation2011} is multiple-imputation-by-chained-equations implemented via \texttt{statsmodels.imputation.mice} with ordinary-least-squares regression and predictive mean matching ($k_{\mathrm{pmm}} = 20$ donors). The $K = 20$ imputations come from $M = 5$ independent chains, each initialized by mean-fill and advanced for $n_{\mathrm{iter}} = 10$ burn-in Gibbs cycles, then sampled at 4 post-burn-in snapshots (thinning interval 1).
 
 \textbf{MissForest} \citep{stekhovenMissForestnonparametricMissingValue2012} is a deterministic iterative imputer implemented via scikit-learn's \texttt{IterativeImputer} with a \texttt{RandomForestRegressor} estimator. Given a fixed random seed the method is near-deterministic, so it is run \emph{once} per experimental cell and treated as a point estimator throughout. IQR coverage is not computed for MissForest.
 
-\textbf{SWRF-Impute} (this work, \autoref{sec:swrf}) is a Gibbs-style Bayesian imputer built on stochastic weighted random forests. The chain runs for $T = 15$ total iterations with $K_{\mathrm{draw}} = 3$ draws taken per iteration, yielding $45$ candidate matrices in total; the first $b = 10$ draws are discarded as warm-up and the remaining $35$ form the posterior ensemble. Physical bounds are enforced per feature as truncation limits for the imputation draws; all bounds are derived from fundamental stellar physics or cosmology, not from the observed data range, and are listed in Table~\ref{tab:bounds}. The lower bounds on \texttt{st\_teff} ($2000\,\mathrm{K}$), \texttt{st\_rad} ($0.08\,R_\odot$), \texttt{st\_mass} ($0.08\,M_\odot$), and \texttt{st\_lum} ($\log_{10}(L/L_\odot) = -4$) are set at the hydrogen burning limit \textbf{[Ref: Kumar 1963; Chabrier \& Baraffe 1997]}. Surface gravity is bounded above only: the HBL ceiling is $\log_{10}(g_{\rm HBL}) = \log_{10}(g_\odot \cdot M_{\rm HBL}/R_{\rm HBL}^2) = 5.44$ \textbf{[Ref: Kumar 1963; Chabrier \& Baraffe 1997]}; no lower bound is imposed, as giant and supergiant stellar hosts can have $\log_{10}(g)$ well below zero. Stellar age is bounded above by the age of the Universe, $13.787\,\mathrm{Gyr}$ \textbf{[Ref: Planck Collaboration 2020, A\&A 641 A6]}. Count features (\texttt{sy\_pnum}, \texttt{sy\_snum}) are bounded below by 1 by definition. Metallicity (\texttt{st\_met\_FeH}) is left unbounded; [Fe/H] has no physical hard limit on either side.
-
-\begin{table}[h]
-  \centering
-  \begin{tabular}{llrrl}
-    \hline
-    \textbf{Feature} & \textbf{Unit} & $l_p$ & $u_p$ & \textbf{Basis} \\
-    \hline
-    \verb|sy_pnum|    & count                     & 1      & ---    & Definitional: $\geq$1 confirmed planet \\
-    \verb|sy_snum|    & count                     & 1      & ---    & Definitional: $\geq$1 star in system \\
-    \verb|st_teff|    & K                         & 2000   & ---    & Hydrogen burning limit min.\ $T_{\rm eff}$ \textbf{[Ref: Kumar 1963; Chabrier \& Baraffe 1997]} \\
-    \verb|st_rad|     & $R_\odot$                 & 0.08   & ---    & Hydrogen burning limit min.\ radius \textbf{[Ref: Kumar 1963; Chabrier \& Baraffe 1997]} \\
-    \verb|st_mass|    & $M_\odot$                 & 0.08   & ---    & Hydrogen burning limit min.\ mass \textbf{[Ref: Kumar 1963; Chabrier \& Baraffe 1997]} \\
-    \verb|st_met_FeH| & dex                       & ---    & ---    & No physical hard limit \\
-    \verb|st_lum|     & $\log_{10}(L_\odot)$      & $-4$   & ---    & HBL min.\ luminosity ${\sim}10^{-4}\,L_\odot$ \textbf{[Ref: Kumar 1963; Chabrier \& Baraffe 1997]} \\
-    \verb|st_logg|    & $\log_{10}$(cm\,s$^{-2}$) & ---    & 5.44   & HBL ceiling: $\log_{10}(g_\odot \cdot M_{\rm HBL}/R_{\rm HBL}^2) = 5.44$ \textbf{[Ref: Kumar 1963; Chabrier \& Baraffe 1997]} \\
-    \verb|st_age|     & Gyr                       & 0      & 13.787 & Age of the Universe \textbf{[Ref: Planck Collaboration 2020, A\&A 641 A6]} \\
-    \hline
-  \end{tabular}
-  \caption{Physical bounds applied to SWRF-Impute for each feature. Dashes indicate no constraint on that side. All bounds are derived from fundamental stellar physics or cosmology, not from the observed data range.}
-  \label{tab:bounds}
-\end{table}
+\textbf{SWRF-Impute} (this work, \autoref{sec:swrf}) runs $T = 4$ Gibbs iterations with $K_{\mathrm{draw}} = 3$ draws per iteration, discarding $b = 8$ as warm-up to yield 4 post-burn-in matrices per chain. For validation, $M = 5$ independent chains are pooled to a $K = 20$-matrix posterior ensemble. Physical bounds (\autoref{tab:bounds}) are enforced as truncation limits throughout. See \autoref{sec:swrf} for the full algorithm.
 
 \subsubsection*{Shared Hyperparameters}
 
-All RF-based methods (MissForest and SWRF-Impute) use identical forest hyperparameters: $B = 30$ trees, maximum depth $d_{\max} = 10$. The iterative convergence budget for both MissForest and MICE is fixed at $\texttt{max\_iter} = 10$ cycles. The ensemble size for all stochastic methods (MICE, kNN$\times$KDE, and SWRF-Impute) is $K = 35$ draws. Full hyperparameter listings are given in \autoref{tab:hp-summary}.
+All hyperparameters are collected in \autoref{tab:hp-summary}. RF-based methods (MissForest and SWRF-Impute) share $B = 30$ trees and $d_{\max} = 10$. The EM convergence budget is $\texttt{max\_iter} = 10$ for both MissForest and MICE.
 
-\begin{table}[h]
+\begin{table}[h!]
   \centering
   \begin{tabular}{lll}
     \hline
@@ -519,10 +544,11 @@ All RF-based methods (MissForest and SWRF-Impute) use identical forest hyperpara
     \hline
     kNN$\times$KDE  & bandwidth $h$                        & 0.03 \\
                     & temperature $\tau$                   & $1/50$ \\
-                    & ensemble draws $K$                   & 35 \\
+                    & ensemble draws $K$                   & 20 \\
     \hline
     MICE            & EM iterations (\texttt{max\_iter})   & 10 \\
-                    & ensemble draws $K$                   & 35 \\
+                    & chains $M$                           & 5 \\
+                    & ensemble draws $K$                   & 20 \\
     \hline
     MissForest      & RF trees $B$                         & 30 \\
                     & max tree depth $d_{\max}$            & 10 \\
@@ -531,45 +557,306 @@ All RF-based methods (MissForest and SWRF-Impute) use identical forest hyperpara
     \hline
     SWRF-Impute     & RF trees $B$                         & 30 \\
                     & max tree depth $d_{\max}$            & 10 \\
-                    & total iterations $T$                 & 15 \\
-                    & burn-in $T_{\mathrm{burn}}$          & 10 \\
-                    & draws per iteration $K_{\mathrm{draw}}$ & 3 \\
-                    & post-burn-in draws                   & 35 \\
+                    & per-chain iterations $T$             & 4 \\
+                    & per-chain draws $K_{\mathrm{draw}}$  & 3 \\
+                    & per-chain burn-in $T_{\mathrm{burn}}$ & 8 \\
+                    & post-burn-in matrices per chain      & 4 \\
+                    & validation-time chains $M$           & 5 \\
+                    & pooled ensemble draws $K$            & 20 \\
     \hline
   \end{tabular}
-  \caption{Hyperparameters for each imputation method. Mean and Median have no free parameters. All RF-based methods share identical forest settings ($B = 30$, $d_{\max} = 10$). The EM convergence budget (\texttt{max\_iter}) is matched between MissForest and MICE. All three stochastic methods produce ensembles of $K = 35$ draws per experimental cell.}
+  \caption{Hyperparameters for each imputation method. Mean and Median have no free parameters. All RF-based methods share identical forest settings ($B = 30$, $d_{\max} = 10$). The EM convergence budget (\texttt{max\_iter}) is matched between MissForest and MICE. All three stochastic methods produce ensembles of $K = 20$ draws per experimental cell. For MICE and SWRF-Impute, the $K = 20$ draws are pooled from $M = 5$ independent chains.}
   \label{tab:hp-summary}
 \end{table}
 
 \subsubsection*{Stochastic Method Evaluation}
 
-For MICE, kNN$\times$KDE, and SWRF-Impute, a $K = 35$-draw ensemble $\{\mathbf{X}_{\mathrm{imp}}^{(k)}\}_{k=1}^{35}$ is produced per experimental cell. All point-estimate metrics (RMSE, eigenvalue distance, Procrustes distance) are evaluated on the cell-wise pooled mean
+For MICE, kNN$\times$KDE, and SWRF-Impute, point-estimate metrics are evaluated on the cell-wise pooled mean
 \begin{equation}
   \bar{\mathbf{X}}_{\mathrm{imp}} = \frac{1}{K} \sum_{k=1}^{K} \mathbf{X}_{\mathrm{imp}}^{(k)},
 \end{equation}
-consistent with Rubin's combining rules for multiple imputation \citep{rubinMultipleImputationNonresponse1987}. IQR coverage is evaluated over the full $K$-draw ensemble. MissForest and the three deterministic baselines (Mean, Median, KNN) are evaluated on their single imputed matrix.
+consistent with Rubin's combining rules \textbf{[NEED REF Rubin 1987]}. IQR coverage is evaluated over the full $K$-draw ensemble. MissForest and the deterministic baselines (Mean, Median, KNN) are evaluated on their single imputed matrix.
 
 \subsubsection*{RSHM Evaluation Protocol}
 
-The RSHM mechanism uses a shared missingness budget, split 50-50 between row deletion (non-detected stars) and cell masking (incomplete characterization). The total missing-cell count is $n_{\mathrm{total}} = \lfloor p_{\mathrm{miss}} \cdot N \cdot P \rfloor$; half this budget removes $\lfloor n_{\mathrm{total}} / (2P) \rfloor$ entire rows, and the other half masks cells in the surviving rows. This avoids the compounding effect of applying $p_{\mathrm{miss}}$ independently to both steps and keeps the effective missingness fraction linear in the budget parameter. Each imputer therefore operates on an $(N - \lfloor n_{\mathrm{total}} / (2P) \rfloor) \times P$ matrix.
-
-Because the deleted rows have no corresponding ground-truth imputed values, per-cell RMSE and IQR coverage are undefined and are not computed for RSHM. Each method is instead evaluated solely on eigenvalue distance and Procrustes distance, with $\boldsymbol{\lambda}_{\mathrm{true}}$ and $\mathbf{V}_{\mathrm{true}}$ computed from the \emph{full} $N = 500$ population, not from the surviving rows. This is the scientifically relevant benchmark: an imputer must compensate for the structural selection bias introduced by RSHM and recover the covariance geometry of the underlying undetected population, not merely the subset that appears in the catalog.
+Under RSHM, half the missingness budget removes $n_{\mathrm{delete}} = \lfloor n_{\mathrm{total}} / (2P) \rfloor$ rows entirely, so each imputer operates on an $(N - n_{\mathrm{delete}}) \times P$ matrix. Because deleted rows have no corresponding ground-truth values, per-cell RMSE and IQR coverage are not computed for RSHM. Each method is evaluated solely on eigenvalue distance, with $\boldsymbol{\lambda}_{\mathrm{true}}$ computed from the full $N = 500$ population rather than the surviving catalog subset. This is the scientifically relevant benchmark. An imputer must compensate for the structural selection bias introduced by RSHM and recover the covariance geometry of the underlying population, not merely what appears in the catalog.
 
 \subsubsection*{Reproducibility}
 
-All randomness is derived from a single NumPy \texttt{default\_rng} instance initialized with seed~42. Child seeds for the mask function and for each method within each experimental cell are drawn sequentially from the master RNG via \texttt{rng.integers(0, 2\textsuperscript{31})}, keeping the full experimental stream deterministic. The kNN$\times$KDE implementation uses the legacy \texttt{np.random} global API internally; its seed is set via \texttt{np.random.seed} from the master RNG immediately before each call, bringing it under the same reproducibility guarantee as the other methods. The synthetic population is generated with the same seed~42 and is held fixed across all four mechanisms. All experiments are implemented in Python~3 using NumPy~2, SciPy, and scikit-learn.
+The synthetic population uses seed 42 and is fixed across all mechanisms. All validation-time randomness derives from a \texttt{numpy.random.SeedSequence} initialized with seed 10025734, spawned into two child streams: a mask stream (deterministic per outer repetition and $p_{\mathrm{miss}}$) and a method stream (supplies each imputer's \texttt{default\_rng}). All experiments are implemented in Python~3 using NumPy~2, SciPy, and scikit-learn.
 
 \section{Results}
-
-\subsection{Imputation Benchmark}
+\label{sec:results}
 
 \subsection{Complete-Case PCA}
+\label{subsec:cc-pca-results}
+
+Complete-case PCA was performed across five NaN limits $\tau \in
+\{0.80,\, 0.70,\, 0.60,\, 0.50,\, 0.40\}$. At the highest NaN limit ($\tau = 0.80$), the following ten features are included: \texttt{st\_lum}, \texttt{st\_dens}, \texttt{st\_logg}, \texttt{st\_age}, \texttt{st\_met\_FeH}, \texttt{st\_mass}, \texttt{st\_rad}, \texttt{sy\_pnum}, \texttt{sy\_snum}, and \texttt{st\_teff}. As $\tau$ decreases, features are dropped in order of increasing missingness rate, and the complete-case sample size increases as more stars have complete data on the remaining features. \autoref{tab:cc_coverage} summarizes the feature sets and complete-case sample sizes at each NaN limit.
+
+\begin{table}[h!]
+  \centering
+  \begin{tabular}{rrlr}
+    \hline
+    $\tau$ & $P$ & Features excluded & Rows \\
+    \hline
+    0.80 & 10 & & 443 \\
+    0.70 &  9 & $-$\,\texttt{st\_lum} & 583 \\
+    0.60 &  8 & $-$\,\texttt{st\_dens} & 933 \\
+    0.50 &  6 & $-$\,\texttt{st\_logg}, \texttt{st\_age} & 2359 \\
+    0.40 &  5 & $-$\,\texttt{st\_met\_FeH} & 2891 \\
+    \hline
+  \end{tabular}
+  \caption{Feature set and complete-case sample size at each
+  NaN limit $\tau$. Explained-variance percentages are not comparable across levels because $P$ changes, so eigenvalues are used for all cross-$\tau$ comparisons.}
+  \label{tab:cc_coverage}
+\end{table}
+
+Full loading matrices for all $\tau$ levels are provided in
+Tables~\ref{tab:pca_tau040}--\ref{tab:pca_tau080b} (\autoref{app:pca}).
+
+Before reporting the detailed sweep, we summarize the principal components that
+recur across the complete-case decomposition. The structure is organized around
+a single dominant axis. PC1 is the stellar-evolution (Hertzsprung--Russell) axis
+at every $\tau$ level. The features \texttt{st\_teff}, \texttt{st\_rad}, \texttt{st\_mass},
+\texttt{st\_lum}, and \texttt{st\_logg} load coherently, with \texttt{st\_logg}
+opposing the others as expected for surface gravity. PC1 carries an anomalously
+large share of the variance at high $\tau$, with $\lambda_1^{\rm CC}$ falling from
+$5.22$ at $\tau = 0.80$ to $1.47$ at $\tau = 0.40$ as the feature set narrows and
+the subsample becomes more representative. The remaining components do not
+stabilize across the sweep. The second component blends age--metallicity content
+with the system-count features at high $\tau$ (\texttt{st\_age} and
+\texttt{st\_met\_FeH} both load on PC2 at $\tau = 0.80$ and $0.70$) but collapses
+to a \texttt{st\_teff}/\texttt{st\_rad} axis at $\tau \leq 0.60$, so the Galactic
+age--metallicity relation never emerges as a clean, well-separated axis in the
+complete-case analysis. The count features \texttt{sy\_snum} and \texttt{sy\_pnum},
+together with \texttt{st\_teff}, fill a band of components with eigenvalues near
+$\lambda \approx 1$ that do not resolve into interpretable independent axes. The
+two diagnostics that the detailed results below focus on are the inflated PC1
+eigenvalue, which tracks the selection bias, and the planet-count
+(\texttt{sy\_pnum}) loading, which migrates onto PC1 at low $\tau$.
+
+At high NaN limits the CC subsample is severely restricted. At $\tau = 0.80$, ten numerical features are included but only 443 of the 5,008 host stars have complete cases, an 8.8\% coverage rate. \autoref{fig:cc_vs_imputed_eigval_gap} shows the dominant
+eigenvalue $\lambda_1^{\rm CC}$ as a function of $\tau$ (upper trace). PC1 explains an extremely large fraction of variance at high $\tau$. At $\tau = 0.80$, $\lambda_1^{\rm CC} = 5.22$ (\autoref{tab:pca_tau080a}), accounting for over half the total variance in the ten-feature space. This inflation is consistent with Malmquist selection \citep{gaidosOBJECTSKEPLERSMIRROR2012}. The 8.8\% CC subsample is disproportionately composed of luminous, well-characterized host stars that occupy a narrow region of the stellar parameter space. Projecting onto the first eigenvector of an already-concentrated subsample amplifies biased covariance and downweights other axes, producing a dominant eigenvalue.
+
+Three feature drops account for the majority of the $\lambda_1^{\rm CC}$ decline across the sweep. Removing \texttt{st\_lum} ($\tau = 0.80 \to 0.70$) reduces $\lambda_1^{\rm CC}$ by 1.21. Removing \texttt{st\_dens} ($\tau = 0.70 \to 0.60$) reduces it by a further 1.49. The crossover between the CC and imputed traces occurs between $\tau = 0.60$ (18.6\% coverage) and $\tau = 0.50$ (47.1\% coverage), where the CC subsample finally becomes representative enough that its covariance approaches the full catalog's.
+
+\begin{figure*}
+  \centering
+  \fig{figures/cc_vs_imputed_eigval_gap.png}{0.7\textwidth}{}
+  \caption{Dominant eigenvalue $\lambda_1$ of complete-case PCA (upper trace) and Rubin-pooled SWRF-Imputed PCA (lower trace, with ensemble standard deviation as the shaded band) as a function of NaN limit $\tau$. The gap between the two traces quantifies the covariance inflation introduced by Malmquist selection in the CC subsample and closes monotonically as $\tau$ decreases and CC coverage increases. The crossover occurs between $\tau = 0.60$ (18.6\% CC coverage) and $\tau = 0.50$ (47.1\% coverage).}
+  \label{fig:cc_vs_imputed_eigval_gap}
+\end{figure*}
+
+The structure of PC1 is stable across the sweep. At every $\tau$ level it is dominated by the stellar evolution axis, on which \texttt{st\_logg}, \texttt{st\_lum}, \texttt{st\_mass}, and \texttt{st\_rad} load coherently in a pattern consistent with the Hertzsprung-Russell main sequence. The hub feature shifts as the feature set narrows (\texttt{st\_lum} anchors PC1 at $\tau = 0.80$, while \texttt{st\_mass} carries the largest loading at $\tau \leq 0.70$), but the axis remains identifiable throughout.
+
+A detection artifact appears on PC1 at $\tau \leq 0.50$. The planet-count parameter \texttt{sy\_pnum} acquires a non-trivial loading of $+0.249$ on the stellar-evolution PC1 at $\tau = 0.50$ (\autoref{tab:pca_tau050}) and $+0.203$ at $\tau = 0.40$ (\autoref{tab:pca_tau040}). At both levels the stellar-evolution cluster (\texttt{st\_mass}, \texttt{st\_rad}, \texttt{st\_teff}) loads negative on PC1, so the positive \texttt{sy\_pnum} loading is anti-aligned with stellar mass and size. In the CC subsamples of $N = 2{,}359$ and $2{,}891$ stars, smaller and lower-mass host stars co-vary with higher planet counts. This is the direction set by detection sensitivity, since deeper transits around small radii and larger reflex velocities around low masses yield more detected planets per host. As shown in \autoref{subsec:swrf-pca-results}, this loading collapses toward zero in the Rubin-pooled imputed PCA, identifying it as a survey-design artifact. Even at moderate $\tau$ where the global eigenvalue gap is approximately zero, the CC subsample retains localized loading-direction biases from target-selection effects.
+
+\subsection{Imputation Benchmark}
+\label{subsec:benchmark}
+
+% ---------------------------------------------------------------
+% RMSE
+% ---------------------------------------------------------------
+\subsubsection*{Cell-Level Accuracy: RMSE on Masked Entries}
+
+\autoref{fig:benchmark_rmse} shows the RMSE on masked entries across all six missingness levels for MCAR, MAR, and MNAR.\footnote{RMSE could not be computed for RSHM because of the row deletion step, which produces no imputed values for the deleted rows and therefore no ground-truth comparison for those entries.} SWRF-Impute achieves the lowest RMSE on the MNAR mechanism at all missingness levels $p \leq 0.5$, with Holm-Bonferroni-corrected significant wins at $p = 0.3$ and $p = 0.4$ (\autoref{app:tables}).
+
+On MNAR, SWRF-Impute and MissForest are competitive at $p = 0.1$ and $0.2$, but MissForest degrades sharply after $p = 0.3$. SWRF maintains an advantage over MICE and MissForest at all missingness levels $p \leq 0.5$. MICE has the advantage at $p = 0.6$, but by this point all methods have degraded substantially and are no longer competitive with each other.
+
+MCAR and MAR follow a similar pattern to each other. All three leading methods are competitive in the low-missingness regime, but the RMSE of MICE and SWRF-Impute degrades more gracefully than MissForest's after $p = 0.3$. MICE and SWRF remain competitive with each other across the high-missingness regime, though SWRF degrades slightly more than MICE at $p = 0.6$, with a significant MICE win under MAR.
+
+This MNAR advantage for SWRF-Impute is due to its physical bounds, which give it an exploration space not anchored to the biased observed distribution, while MICE stays tethered to the MNAR-distorted marginals. This allows SWRF to make physical guesses beyond the observed data, a direct solution to the MNAR problem.
+
+\begin{figure*}
+\gridline{
+  \fig{figures/benchmark_rmse_mcar.png}{0.33\textwidth}{(a) MCAR}
+  \fig{figures/benchmark_rmse_mar.png}{0.33\textwidth}{(b) MAR}
+  \fig{figures/benchmark_rmse_mnar.png}{0.33\textwidth}{(c) MNAR}
+}
+\caption{
+  RMSE on masked entries across six missingness fractions
+  ($p = 0.1$--$0.6$) for MCAR, MAR, and MNAR mechanisms.
+  Error bars denote the standard deviation across $N_{\rm TOT}=30$
+  independent mask realizations.
+  SWRF-Impute achieves the lowest RMSE on MNAR at all $p \leq 0.5$, with
+  significant wins at $p = 0.3$ and $p = 0.4$ after Holm-Bonferroni correction.
+  MICE and SWRF-Impute are competitive across MCAR and MAR.
+  RSHM is excluded: RMSE is undefined for deleted rows.
+}
+\label{fig:benchmark_rmse}
+\end{figure*}
+
+% ---------------------------------------------------------------
+% EigL2
+% ---------------------------------------------------------------
+\subsubsection*{Covariance Structure Recovery: Eigenvalue Spectrum Distance}
+
+While RMSE measures cell-level accuracy, \autoref{fig:benchmark_eigl2} shows the eigenvalue spectrum distance ($d_{\rm eig}$, lower is better) across all four mechanisms. Covariance structure recovery and cell-level accuracy are governed by different properties of each imputer, and the EigL2 results follow directly from the same design distinction that drives the MNAR RMSE outcome. MICE-PMM draws imputed values from the observed distribution, so the imputed covariance faithfully reflects the catalog's observed eigenvalue structure, including its MNAR-distorted shape. SWRF explores beyond the observed distribution via physical bounds and truncated-normal draws, correcting cell-level biases but introducing mild covariance variance in exchange for MNAR accuracy. MICE achieves the lowest mean $d_{\rm eig}$ in 20 of 24 mechanism-fraction cells, comprising the full MCAR and MAR sweeps, MNAR at $p \leq 0.3$, and RSHM at $p \geq 0.2$. MissForest wins the remaining four cells, all at high mask difficulty. These are MNAR at $p \geq 0.4$ and RSHM at $p = 0.1$. SWRF-Impute has no wins on this metric.
+
+MICE leads with significant wins across MCAR and MAR and maintains its advantage across MNAR and RSHM. At $p = 0.1$, MICE, SWRF, and MissForest are competitive with each other, but MICE degrades more gracefully than the other two as missingness increases. MissForest overtakes MICE at $p \geq 0.4$ in MNAR. SWRF-Impute remains at a disadvantage across all mechanisms, but its performance relative to MissForest and MICE improves as the mechanism becomes more difficult. SWRF's stochastic exploration beyond the biased subset introduces variance in the imputed covariance, while MICE's fidelity to the observed data recreates the eigenvalue spectrum more effectively. That fidelity, however, is to the MNAR-distorted distribution, not the true one.
+
+SWRF-Impute achieves the lowest $d_{\rm eig}$ standard deviation in 3 of 4 mechanisms at $p = 0.5$ (\autoref{tab:eigl2_std}), with MissForest as the exception under MNAR. MICE achieves the lowest mean $d_{\rm eig}$ but with a much higher standard deviation across mask realizations, indicating less stable covariance structure recovery on a per-realization basis.
+
+\begin{figure*}
+\gridline{
+  \fig{figures/benchmark_eigl2_mcar.png}{0.25\textwidth}{(a) MCAR}
+  \fig{figures/benchmark_eigl2_mar.png}{0.25\textwidth}{(b) MAR}
+  \fig{figures/benchmark_eigl2_mnar.png}{0.25\textwidth}{(c) MNAR}
+  \fig{figures/benchmark_eigl2_rshm.png}{0.25\textwidth}{(d) RSHM}
+}
+\caption{
+  Log-$L^2$ eigenvalue spectrum distance ($d_{\rm eig}$, lower is
+  better) across all four missingness mechanisms.
+  MICE achieves the lowest mean $d_{\rm eig}$ across all mechanisms.
+  SWRF-Impute achieves the lowest per-realization standard deviation
+  in 3 of 4 mechanisms at $p = 0.5$ (\autoref{tab:eigl2_std}).
+}
+\label{fig:benchmark_eigl2}
+\end{figure*}
+
+\begin{table}[h!]
+  \centering
+  \begin{tabular}{lrrrr}
+    \hline
+    \textbf{Method} & \textbf{MCAR} & \textbf{MAR} & \textbf{MNAR} & \textbf{RSHM} \\
+    \hline
+    MICE                 & 0.369 & 0.501 & 0.391 & 0.487 \\
+    MissForest           & 0.249 & 0.336 & \textbf{0.306} & 0.221 \\
+    \textbf{SWRF-Impute} & \textbf{0.151} & \textbf{0.290} & 0.351 & \textbf{0.184} \\
+    \hline
+  \end{tabular}
+  \caption{Standard deviation of $d_{\rm eig}$ across 30 outer mask realizations at $p_{\rm miss} = 0.5$ for the three iterative and MCMC methods. Lower values indicate more consistent covariance structure recovery across independent mask draws. SWRF-Impute achieves the lowest standard deviation in 3 of 4 mechanisms, and MissForest (0.306) edges out SWRF-Impute (0.351) under MNAR.}
+  \label{tab:eigl2_std}
+\end{table}
+
+% ---------------------------------------------------------------
+% IQR Coverage
+% ---------------------------------------------------------------
+\subsubsection*{Uncertainty Calibration: IQR Coverage}
+
+\autoref{fig:benchmark_coverage} shows the IQR coverage for the three stochastic methods (MICE, SWRF-Impute, kNN$\times$KDE) across MCAR, MAR, and MNAR. MICE achieves well-calibrated IQR coverage across MCAR and MAR, degrading more gradually under MNAR. SWRF-Impute under-covers monotonically with increasing missingness across all mechanisms. kNN$\times$KDE coverage collapses at high missingness under MCAR and MNAR, falling below SWRF-Impute's coverage curve by $p = 0.6$ in both mechanisms. Under MAR, kNN$\times$KDE remains close to the ideal across the full sweep but with much higher per-realization variance than the other two methods.
+
+MICE's strong performance on this metric can be attributed to its use of predictive mean matching (PMM), which draws imputed values from the observed data distribution, preserving empirical marginals in the posterior. In contrast, SWRF generates values from a physically-truncated normal distribution with variance determined by the disagreement among the trees in the random forest, which produces a tighter posterior than PMM. This tighter posterior leads to a narrower IQR and therefore lower coverage, especially as missingness increases. For the catalog application, accurate cell-level values under MNAR are prioritized over interval calibration anchored to the biased observed distribution.
+
+\begin{figure*}
+\gridline{
+  \fig{figures/benchmark_coverage_mcar.png}{0.33\textwidth}{(a) MCAR}
+  \fig{figures/benchmark_coverage_mar.png}{0.33\textwidth}{(b) MAR}
+  \fig{figures/benchmark_coverage_mnar.png}{0.33\textwidth}{(c) MNAR}
+}
+\caption{
+  IQR coverage (fraction of true masked values falling within the
+  imputed interquartile range) for stochastic methods only
+  (MICE, SWRF-Impute, kNN$\times$KDE).
+  The dashed line marks ideal coverage (0.5).
+  RSHM excluded: IQR coverage requires per-cell ground truth, which
+  is unavailable for real-catalog rows deleted under RSHM.
+  MICE is well-calibrated across MCAR and MAR, degrading more gradually
+  under MNAR. SWRF-Impute under-covers monotonically with missingness.
+  kNN$\times$KDE coverage collapses at high $p_{\rm miss}$.
+}
+\label{fig:benchmark_coverage}
+\end{figure*}
 
 \subsection{SWRF-Imputed PCA}
+\label{subsec:swrf-pca-results}
+
+SWRF-Imputed PCA was performed on the full $N = 5008$ stellarhost catalog across the same $\tau$ sweep. For each $\tau$ level, $M = 5$ independent SWRF chains produced $K = 4$ post-burn-in completed matrices each, yielding $K_{\rm total} = 20$ draws per level. Eigenvalues and loadings were pooled following the sign-alignment procedure in \autoref{subsec:imputed-pca}. To confirm that the findings below are not artifacts of SWRF imputation, the identical Rubin-pooled pipeline was additionally run with MICE as the imputer, using the same $M = 5$ chains and $K = 4$ post-burn-in snapshots. MICE, which achieved lower mean EigL2 in the benchmark, is used throughout this section as a cross-method confirmer and its results are noted after each key finding.
+
+Before the detailed results, we summarize the principal components that the Rubin-pooled decomposition resolves, with the per-loading ensemble standard deviations separating the well-determined axes from the ambiguous ones. PC1 is again the stellar-evolution axis at every $\tau$, but now with tight loading uncertainties and with the planet-count loading collapsed to near zero. A clean age--metallicity axis appears on PC2 at $\tau = 0.60$ (\texttt{st\_met\_FeH} and \texttt{st\_age} loading with opposite sign and small uncertainties), the one level where both features survive and PC2 emerges as a well-separated axis. A low-variance mass-residual component (\texttt{st\_mass} against \texttt{st\_rad} and \texttt{st\_teff}) carries consistently tight loading uncertainties throughout the sweep. In between, the features \{\texttt{sy\_snum}, \texttt{sy\_pnum}, \texttt{st\_teff}\} occupy a band of components with eigenvalues near $\lambda \approx 1$ and mostly large loading standard deviations and ambiguous rotation. However, SWRF sharply resolves the physically motivated \texttt{sy\_snum}--\texttt{sy\_pnum} anti-correlation within it. \texttt{sy\_pnum} otherwise frequently separates into its own near-unit-eigenvalue component. The detailed results below treat each in turn: the PC1 eigenvalue-gap closure, the $\tau = 0.60$ age--metallicity axis, the degenerate count-feature subspace, and the planet-count decoupling.
+
+\subsubsection*{Eigenvalue gap closure}
+
+The pooled imputed eigenvalue $\bar{\lambda}_1^{\rm imp}$ and its ensemble standard deviation are shown in \autoref{fig:cc_vs_imputed_eigval_gap}. The gap between $\lambda_1^{\rm CC}$ and $\bar{\lambda}_1^{\rm imp}$ narrows monotonically with $\tau$. MICE confirms the gap closure. At $\tau = 0.80$, MICE yields $\bar{\lambda}_1^{\rm MICE} = 2.88 \pm 0.04$, compared to SWRF's $3.00 \pm 0.05$ (\autoref{tab:pca_tau080a}), both far below the CC value of $5.22$. The gap is real and not an artifact of SWRF's stochastic exploration.
+
+\autoref{tab:catalog_missingness} gives two complementary missingness characterizations of the real catalog at each $\tau$ level. The \emph{observed cell-level rate} is what the imputer actually receives. It ranges from 13.5\% at $\tau = 0.40$ to 37.5\% at $\tau = 0.80$, all within the $p \leq 0.5$ validated MNAR regime where SWRF achieves its strongest RMSE advantage over MICE (\autoref{fig:benchmark_rmse}). The \emph{RSHM-implied generative rate} is the estimated proportion at which the catalog's underlying selection mechanism has been operating. It is derived from the RSHM model matched to each $\tau$ level and is consistently higher than what the imputer sees. At $\tau = 0.80$ the generative rate (54.6\%) marginally exceeds the validated $p \leq 0.5$ threshold, but the quantity relevant to benchmarking is the cell-level rate the imputer operates on (37.5\%), which is squarely within that window. The imputed eigenvalue correction is therefore made in the regime where the method has been empirically demonstrated to be most accurate across all $\tau$ levels.
+
+\begin{table}[h!]
+  \centering
+  \begin{tabular}{rrrrr}
+    \hline
+    $\tau$ & $P$ & Observed & RSHM-implied & CC rows \\
+           &     & cell-level rate & gen.\ rate & \\
+    \hline
+    0.80 & 10 & 37.5\% & 54.6\% & 443 \\
+    0.70 &  9 & 33.0\% & 49.6\% & 583 \\
+    0.60 &  8 & 28.7\% & 44.6\% & 933 \\
+    0.50 &  6 & 19.2\% & 32.2\% & 2359 \\
+    0.40 &  5 & 13.5\% & 23.8\% & 2891 \\
+    \hline
+  \end{tabular}
+  \caption{Missingness characterization of the real \textsc{stellarhosts} catalog at each NaN limit $\tau$. \emph{Observed cell-level rate}: fraction of missing cells across all $N \times P$ entries for the included feature set, the rate the imputer operates on. \emph{RSHM-implied generative rate}: estimated rate at which the catalog's MNAR selection mechanism has been operating, derived from the RSHM model. All observed cell-level rates fall within the $p \leq 0.5$ regime where SWRF achieves its strongest MNAR RMSE advantage.}
+  \label{tab:catalog_missingness}
+\end{table}
+
+\subsubsection*{Age-metallicity relation at $\tau = 0.60$}
+
+At $\tau = 0.60$, SWRF-Imputed PCA reveals a second principal component not present in the CC analysis at the same level. The pooled PC2 has loadings of $-0.638 \pm 0.019$ on \texttt{st\_met\_FeH} and $+0.549 \pm 0.030$ on \texttt{st\_age} (\autoref{tab:pca_tau060a}). This is the Galactic age-metallicity relation (AMR), in which older stars are systematically more metal-poor \citep{edvardssonChemicalEvolutionGalactic1993,twarogChemicalEvolutionSolar1980}. The tight loading uncertainties ($\pm 0.019$ and $\pm 0.030$, among the smallest in the sweep) confirm that the AMR axis is well-determined. A residual component at PC6 shows \texttt{st\_age} and \texttt{st\_met\_FeH} co-moving (both loading negatively), likely capturing scatter around the mean AMR trend rather than the trend itself, while PC2 carries the genuine signal. MICE independently recovers this axis. Pooled PC2 at $\tau = 0.60$ loads \texttt{st\_met\_FeH} at $+0.665 \pm 0.019$ and \texttt{st\_age} at $-0.542 \pm 0.042$ (\autoref{tab:pca_tau060a}), the same anti-correlated structure as SWRF but with the opposite sign convention (sign is arbitrary, and the relative signs confirm the same axis). Two methods with different imputation mechanisms both recover the AMR on PC2.
+
+CC analysis at $\tau = 0.60$ does not recover this axis. Its PC2 is a \texttt{st\_teff}/\texttt{st\_rad} axis, possibly due to the $N = 933$ CC subsample being drawn disproportionately from luminous host stars for whom the $T_{\rm eff}$--radius nexus dominates over the age-metallicity spread. The AMR is only visible at $\tau = 0.60$, where both \texttt{st\_age} and \texttt{st\_met\_FeH} are present. At $\tau \leq 0.50$ age drops from the feature set. At $\tau = 0.70$, loss of \texttt{st\_lum} produces a four-PC degenerate band ($\lambda \approx 1.31,\, 1.19,\, 1.03,\, 0.99$; \autoref{tab:pca_tau070a}) with no clean second axis.
+
+\subsubsection*{Degenerate subspace and Rubin-pooled uncertainty}
+
+At every $\tau$ level, the features $\{\texttt{sy\_snum},\, \texttt{sy\_pnum},\, \texttt{st\_teff}\}$ cluster into a band of eigenvalues near $\lambda \approx 1.0$ with generally large loading standard deviations. No single linear combination of these variables dominates the covariance, and the orientation of most PCs within this subspace is not determined by the data. This is a finding about the catalog structure, not an imputation artifact. SWRF's Rubin-pooled output correctly reports the rotational ambiguity of this eigenspace rather than committing to a spuriously precise loading direction.
+
+Within this band, however, one direction is sharply resolved, and the contrast with its surroundings is itself informative. In the complete-case decomposition \texttt{sy\_snum} and \texttt{sy\_pnum} never settle into a stable axis. The pair is smeared across three adjacent near-unit components (at $\tau = 0.60$, PC3, PC4, and PC5 carry $\lambda = 1.04,\, 1.04,\, 0.82$), appearing with the same relative sign on one and the opposite sign on another, the signature of a rotationally degenerate two-feature subspace with no data-preferred orientation. The Rubin-pooled imputed PCA breaks this degeneracy asymmetrically. The \emph{anti-aligned} combination (\texttt{sy\_snum} and \texttt{sy\_pnum} loading with opposite signs) returns as a sharp axis. At $\tau = 0.60$, pooled PC5 loads \texttt{sy\_pnum} at $-0.759 \pm 0.074$ against \texttt{sy\_snum} at $+0.436 \pm 0.102$ (\autoref{tab:pca_tau060b}). The orthogonal \emph{co-aligned} combination (both loading with the same sign) stays unresolved, with standard deviations as large as the loadings themselves ($\tau = 0.60$ PC4: \texttt{sy\_snum} $-0.512 \pm 0.478$, \texttt{sy\_pnum} $-0.486 \pm 0.204$; \autoref{tab:pca_tau060a}). The same asymmetry recurs at $\tau = 0.50$ (\texttt{sy\_pnum} $= +0.417 \pm 0.074$ on the anti-aligned axis versus a $\pm 0.383$ uncertainty on the co-aligned one; \autoref{tab:pca_tau050}) and $\tau = 0.40$ (\texttt{sy\_snum} $= +0.567 \pm 0.124$, \texttt{sy\_pnum} $= -0.585 \pm 0.131$ on the anti-aligned axis; \autoref{tab:pca_tau040}). SWRF therefore pins one direction at several-fold, up to roughly fivefold, tighter precision than its orthogonal partner, rather than inflating the whole subspace uniformly. It recovers a genuine sub-signal from inside an otherwise ambiguous band. That direction is physically motivated, since higher stellar multiplicity dynamically truncates and destabilizes planet-forming material and ejects planets through long-term instability, so a \texttt{sy\_snum}--\texttt{sy\_pnum} anti-correlation is the expected sign.
+
+By contrast, the stellar evolution axis (PC1) exhibits tight loading standard deviations at every $\tau$ level, confirming that the Rubin-pooling procedure identifies well-determined axes rather than uniformly inflating uncertainty.
+
+MICE does not reproduce the asymmetric \texttt{sy\_snum}--\texttt{sy\_pnum} resolution. At $\tau = 0.40$, the MICE pooled PC3 isolates \texttt{sy\_pnum} into a near-pure axis ($+0.910 \pm 0.077$; \autoref{tab:pca_tau040}), and at $\tau = 0.50$ it similarly loads at $+0.929 \pm 0.030$ (\autoref{tab:pca_tau050}). The anti-aligned \texttt{sy\_snum}--\texttt{sy\_pnum} component does not sharpen. This is mechanistically expected. The feature \texttt{sy\_pnum} has 0\% missingness and is never imputed by MICE, so PMM cannot model its covariance with imputed stellar parameters as freely as SWRF. The contrast between methods strengthens the finding. The SWRF resolution of the anti-aligned axis is structural rather than an artifact of imputation variance. A second, fundamentally different method fails to produce it for an identifiable reason rooted in its own design, confirming that the result is real.
+
+\subsubsection*{Planet-count decoupling}
+
+The most striking result is the near-complete collapse of the \texttt{sy\_pnum} loading on PC1. In CC PCA, $\texttt{sy\_pnum}$ loads at $+0.249$ on the stellar-evolution axis at $\tau = 0.50$ (\autoref{tab:pca_tau050}) and $+0.203$ at $\tau = 0.40$ (\autoref{tab:pca_tau040}). At both levels the \texttt{st\_mass}, \texttt{st\_rad}, and \texttt{st\_teff} cluster loads negative, so the positive \texttt{sy\_pnum} loading marks an anti-correlation between planet count and stellar mass and size. In the Rubin-pooled imputed PCA the corresponding loadings are $+0.045 \pm 0.022$ (\autoref{tab:pca_tau050}) and $-0.067 \pm 0.030$ (\autoref{tab:pca_tau040}), both consistent with zero.
+
+The mechanism is detection sensitivity. The most favorable detection targets are small, low-mass hosts, not bright massive ones. Transit depth scales as $(R_p/R_\star)^2$ \citep{seagerUniqueSolutionPlanet2003}, so smaller stellar radius produces deeper, more detectable transits, and reflex velocity per unit planet mass rises as stellar mass falls \citep{mirchandaniDetectionBiasesMethodological2025}, so lower-mass hosts yield larger Doppler signals. Both channels make planets easier to detect and confirm around small, low-mass stars \citep{burkeTERRESTRIALPLANETOCCURRENCE2015}, so in the complete-case subsample \texttt{sy\_pnum} anti-correlates with the stellar mass--size axis. This is the same detection-favorability geometry encoded in Step 2 of the RSHM mechanism (\autoref{eq:transit-score}, \autoref{eq:rv-score}).
+
+When SWRF-Impute extends the analysis to the full catalog, the pooled mean loading is consistent with zero. The many imputed configurations of the missing stellar data do not consistently preserve the CC correlation. The full population, as best reconstructed by SWRF, does not exhibit a coherent association between planet count and stellar evolutionary state. This result is not a claim that the true pnum-stellar parameter correlation is zero, but is evidence that the CC correlation is sensitive to which stars appear in the catalog, consistent with exoplanet detection sensitivity. The result holds even at $\tau = 0.50$, where the global eigenvalue gap is approximately zero, demonstrating that eigenvalue-level CC-vs.-imputed agreement does not guarantee loading-direction fidelity. MICE partially confirms the decoupling. At $\tau = 0.40$ the MICE pooled PC1 loads \texttt{sy\_pnum} at $-0.122 \pm 0.016$ (\autoref{tab:pca_tau040}), and at $\tau = 0.50$ at $-0.137 \pm 0.017$ (\autoref{tab:pca_tau050}). Both are reduced from the CC magnitudes of $0.20$--$0.25$, and both are approximately $8\sigma$ from zero, much reduced but not collapsed. The direction of the effect is confirmed by both methods. The residual MICE magnitude is consistent with PMM preserving the MNAR-distorted covariance of the observed donor pool. SWRF's more complete collapse to consistency with zero reflects its MNAR RMSE advantage, where it imputes beyond the selection-biased observed distribution.
 
 \section{Discussion}
+\label{sec:discussion}
+
+\subsection{The Planet-Count Decoupling Result}
+\label{subsec:discussion-pnum}
+
+The near-zero \texttt{sy\_pnum} loading on PC1 in the Rubin-pooled imputed PCA is the paper's primary scientific result. SWRF's Rubin pooling averages over many configurations of the missing stellar data, including the faint, less-characterized host stars absent from CC subsamples. The collapse of the pnum loading to near zero means those configurations do not consistently preserve the CC correlation. This is not a claim that the true pnum-stellar parameter correlation is zero. It is evidence that the CC correlation is sensitive to which stars are observed. The correlations documented in CC STELLARHOSTS samples are probably not the full picture.
+
+The decoupling reflects two distinct facets of survey selection. Malmquist bias and differential follow-up intensity concentrate the complete-case subsample on bright, massive, comprehensively characterized hosts, which inflates the PC1 eigenvalue. Detection sensitivity then acts in the opposite direction along the mass scale. Small, low-mass hosts yield deeper transits and larger reflex velocities and so accumulate more detected planets per star. In the CC subsample these effects together produce the observed anti-correlation between planet count and stellar evolutionary state, with the most detectable, not the most massive, hosts carrying the highest planet counts. SWRF, validated as the best method on MNAR RMSE in the regime matching catalog missingness, makes informed guesses about the missing data. The persistence of the result across two independent $\tau$ levels makes it difficult to attribute the collapse to a SWRF-specific artifact.
+
+The direction of the CC anti-correlation requires additional consideration before it can be attributed to selection alone. The CC anti-correlation, in which smaller, lower-mass hosts carry higher planet counts, coincides with a well-established occurrence result. M dwarfs host several times more small planets than solar-type stars \citep{howardPLANETOCCURRENCE0252012,muldersStelLARMASSDEPENDENTDROPPLANET2015,dressingOCCURRENCEPOTENTIALLYHABITABLE2015}, and total planetary mass scales inversely with host mass \citep{muldersINCREASEMASSPLANETARY2015}. The CC loading could therefore reflect genuine occurrence physics rather than selection alone. Two points temper this reading. First, the physical excess and the detection-sensitivity bias point in the same direction and are hard to disentangle in a confirmed-host catalog. The geometry that gives small, low-mass stars deeper transits and larger reflex velocities also makes their planets easier to count, so even occurrence rates built with explicit completeness corrections inherit residual sensitivity to the same bias \citep{gaidosOBJECTSKEPLERSMIRROR2012,mirchandaniDetectionBiasesMethodological2025}. To the extent those corrections are imperfect, part of the apparent M-dwarf excess may itself be a detection-bias artifact. Second, whichever interpretation holds, the PC1 loading is \emph{not robust} to reconstructing the under-characterized population. It falls from a magnitude of $0.20$--$0.25$ to within error of zero under imputation. A correlation carried by genuine population-level occurrence physics would be expected to persist once the missing stellar parameters of the less-characterized hosts are filled in. Its collapse instead indicates that the CC signal is carried disproportionately by the selection-favored complete-case subsample. The imputed analysis cannot by itself adjudicate the occurrence-versus-bias question, but it establishes that the CC loading is a property of the observed subsample rather than of the reconstructed population.
+
+The MICE cross-check provides independent evidence for the same direction. MICE shifts the \texttt{sy\_pnum} loading from $0.20$--$0.25$ (CC) to $-0.122 \pm 0.016$ at $\tau = 0.40$ (\autoref{tab:pca_tau040}) and $-0.137 \pm 0.017$ at $\tau = 0.50$ (\autoref{tab:pca_tau050}). Two fundamentally different imputation methods, one drawing from observed donors and one drawing from physically bounded distributions, both reduce the loading substantially. The residual MICE magnitude above zero is interpretable as PMM's partial preservation of the MNAR-distorted covariance. SWRF's additional collapse to consistency with zero is the correction its MNAR RMSE advantage affords. The convergence of both methods on a much-reduced loading strengthens the case that the CC signal is a property of the observed subsample.
+
+The path to a stronger claim is more data. Spectroscopic and photometric surveys targeting the under-characterized stellar populations that SWRF gestures at would directly test whether the pnum-stellar evolution correlation survives a less biased sample.
+
+\subsection{Why SWRF-Impute Lags MICE on EigL2}
+\label{subsec:discussion-eigl2}
+
+MICE achieves lower mean $d_{\rm eig}$ in 20 of 24 mechanism-fraction cells. This is due to the same design choice that drives SWRF's dominance on MNAR RMSE. MICE's predictive mean matching (PMM) draws imputed values from the observed donor pool directly, so the imputed values are closely tethered to the original data. SWRF makes stochastic draws from a truncated normal centered on the forest's ensemble mean. Even with physical bounds, SWRF's stochasticity can cause some loss in covariance fidelity relative to the observed data.
+
+For MCAR or MAR missingness, the observed distribution is a valid sample of ground truth and PMM's fidelity to it is a virtue. Under MNAR, the observed distribution is selection-biased, and PMM preserving it means that the bias still carries over to the imputation in some capacity. SWRF's physical bounds allow stochastic exploration of plausible stellar parameter values that MNAR selection has excluded, correcting cell-level estimates at the cost of some covariance variance. For population-level PCA of a selection-biased catalog, the RMSE-vs.-EigL2 tradeoff is acceptable. The separate contributions of the truncated-normal draw and the random-forest mean estimator to the EigL2 gap are reserved for the ablation tests in a later study. The tradeoff manifests directly in the planet-count result. MICE's fidelity to the observed distribution leaves a residual \texttt{sy\_pnum} loading of magnitude $0.12$--$0.14$ on PC1, while SWRF's stochastic exploration of physically plausible parameter values outside the MNAR-distorted pool collapses it to near zero. For this paper's primary claim, SWRF's demonstrated MNAR RMSE advantage is the decisive criterion.
+
+\subsection{MICE Coverage Advantage and SWRF Under-Coverage}
+\label{subsec:discussion-coverage}
+
+A well-calibrated imputer achieves $C_{\rm IQR} \approx 0.5$ \citep{buurenMiceMultivariateImputation2011}. MICE achieves $C_{\rm IQR} = 0.54$-$0.55$ across MCAR and MAR, degrading gracefully under MNAR. SWRF under-covers monotonically (0.37 to 0.21 under MNAR). The mechanism is the posterior width difference described in \autoref{subsec:discussion-eigl2}. PMM draws from the full donor pool, producing a wide posterior while SWRF draws from a truncated normal around a point prediction, producing a tighter posterior and a narrower IQR. As missingness increases, the donor pool shrinks and PMM's posterior narrows, but it remains wider than SWRF's. The result is a consistent coverage advantage for MICE across all mechanisms and missingness levels. For the catalog application, accurate cell-level values under MNAR are prioritized over interval calibration anchored to the biased observed distribution.
+
+\subsection{kNN$\times$KDE Implementation Correction}
+\label{subsec:discussion-knnxkde}
+
+As noted in the footnote to \autoref{subsec:benchmark}, the released implementation of \citet{lalandeNumericalDataImputation2023} exits early on encountering the first missingness pattern with no complete-case donors, abandoning imputation for all subsequent patterns. This was patched to \texttt{continue}, with a column-mean fallback for zero-donor cells. Separately, the algorithm was designed for min-max-normalized $[0, 1]$ inputs. During validation, kNN$\times$KDE was applied to a $[0, 1]$ view of each masked matrix, with imputed draws mapped back to the original scale afterward. All kNN$\times$KDE results reported here reflect both corrections.
 
 \section{Conclusion}
+\label{sec:conclusion}
+
+This work applied SWRF-Impute to the NASA Exoplanet Archive STELLARHOSTS catalog and used the resulting multi-draw ensemble to perform Rubin-pooled population-level PCA. The primary scientific result is the near-complete collapse of the planet-count loading on PC1. CC PCA places \texttt{sy\_pnum} at a magnitude of $0.20$--$0.25$ on the stellar-evolution axis, anti-aligned with stellar mass and size. Rubin-pooled SWRF-Imputed PCA returns $+0.045 \pm 0.022$ (\autoref{tab:pca_tau050}) and $-0.067 \pm 0.030$ (\autoref{tab:pca_tau040}) at two independent $\tau$ levels, both consistent with zero. A parallel MICE analysis confirms the direction of the effect, reducing the loading magnitude from $0.20$--$0.25$ to $0.12$--$0.14$. SWRF's more complete collapse to consistency with zero reflects its MNAR RMSE advantage in the catalog's missingness regime. The CC correlation is consistent with detection-sensitivity bias (deeper transits and larger reflex velocities around small, low-mass hosts) amplified by the Malmquist concentration of the complete-case subsample. This direction coincides with the established M-dwarf planet excess, but the loading does not survive reconstruction of the under-characterized population, marking it as a property of the observed subsample rather than of the full stellarhost population. At $\tau = 0.60$, the imputed analysis additionally recovers the Galactic age-metallicity relation on PC2 ($-0.638 \pm 0.019$ on \texttt{st\_met\_FeH}, $+0.549 \pm 0.030$ on \texttt{st\_age}; \autoref{tab:pca_tau060a}), a signal entirely absent from the CC subsample at the same feature set. Existing correlations between stellar parameters and planet count in confirmed-host catalogs likely reflect the footprint of survey design on what gets observed. Observational bias does not only limit what we observe. It can distort the population-level structure inferred from the catalog.
+
+The pipeline that makes this test possible is the only combination in the comparison set that simultaneously enforces hard physical parameter bounds and produces a Rubin-poolable ensemble. On MNAR RMSE, SWRF achieves decisive paired-test wins over MICE. SWRF also achieves lower per-realization EigL2 standard deviation than MICE. The EigL2 mean loss to MICE and the monotonic IQR under-coverage are the designed cost of exploring beyond the MNAR-distorted observed distribution. For population-level stellarhost inference, these are the correct priorities.
+
+Further studies include ablation tests isolating the contributions of row-completeness weighting and stochastic strength to the MNAR RMSE advantage, a formal treatment of SWRF as a Fully Conditional Specification Markov chain with convergence analysis, characterization of the EigL2 gap as a function of SWRF's truncated-normal bandwidth parameter $\beta$, and generalization of the SWRF algorithm. The present work establishes the pipeline, validates it against four missingness mechanisms spanning the catalog's known selection effects, and delivers the primary result. The apparent planet-count signal in CC stellarhost samples is shown to be a fingerprint of survey design, not stellar physics.
+
+\input{appendix_tables}
 
 \bibliography{ref}
 

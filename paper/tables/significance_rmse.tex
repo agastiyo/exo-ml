@@ -1,0 +1,16 @@
+\begin{table}
+  \centering
+  \small
+  \begin{tabular}{lcccccc}
+    \hline
+    \textbf{Mechanism} & $0.1$ & $0.2$ & $0.3$ & $0.4$ & $0.5$ & $0.6$ \\
+    \hline
+    MCAR & \cellcolor{green!30}MissForest & MissForest & \cellcolor{green!30}SWRF & \cellcolor{green!30}SWRF & \cellcolor{green!30}SWRF & SWRF \\
+    MAR & \cellcolor{green!30}MissForest & SWRF & SWRF & MICE & MICE & MICE \\
+    MNAR & \cellcolor{green!30}SWRF & \cellcolor{green!30}SWRF & \cellcolor{green!30}SWRF & \cellcolor{green!30}SWRF & \cellcolor{green!30}SWRF & \cellcolor{green!30}SWRF \\
+    RSHM & SWRF & SWRF & \cellcolor{green!30}SWRF & \cellcolor{green!30}SWRF & \cellcolor{green!30}SWRF & \cellcolor{green!30}SWRF \\
+    \hline
+  \end{tabular}
+  \caption{Method with the lowest mean RMSE in each mechanism--fraction cell. Green cells mark a significant win over the runner-up (paired $t$-test over the 30 shared realizations, Holm--Bonferroni corrected across the 24 cells, $\alpha = 0.05$).}
+  \label{tab:significance-rmse}
+\end{table}

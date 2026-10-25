@@ -1,0 +1,16 @@
+\begin{table}
+  \centering
+  \small
+  \begin{tabular}{lcccccc}
+    \hline
+    \textbf{Mechanism} & $0.1$ & $0.2$ & $0.3$ & $0.4$ & $0.5$ & $0.6$ \\
+    \hline
+    MCAR & SWRF & SWRF & SWRF & SWRF & MICE & \cellcolor{green!30}MICE \\
+    MAR & SWRF & \cellcolor{green!30}SWRF & SWRF & \cellcolor{green!30}SWRF & MICE & MICE \\
+    MNAR & SWRF & SWRF & SWRF & SWRF & MICE & \cellcolor{green!30}MICE \\
+    RSHM & Mean & \cellcolor{green!30}kNN$\times$KDE & \cellcolor{green!30}kNN$\times$KDE & kNN$\times$KDE & kNN$\times$KDE & \cellcolor{green!30}SWRF \\
+    \hline
+  \end{tabular}
+  \caption{Method with the lowest mean EigL2 in each mechanism--fraction cell. Green cells mark a significant win over the runner-up (paired $t$-test over the 30 shared realizations, Holm--Bonferroni corrected across the 24 cells, $\alpha = 0.05$).}
+  \label{tab:significance-eig-l2}
+\end{table}

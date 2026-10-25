@@ -1,0 +1,859 @@
+% ============================================================
+% PAPER A — SWRF-Impute + RSHM (methods paper)
+% Venue: Astronomy and Computing. Goal: submitted by December 2026.
+% Sibling: stellarhost_pca.tex (Paper B, science application)
+%
+% SKELETON: headers, labels and source pointers. Secs 2-3 filled 2026-09-27.
+% "Source: Lxxx" = preprint.tex line numbers; "App Lxxx" = appendix_tables.tex,
+% as of the 2026-09-12 working tree. They go stale once preprint.tex is edited.
+% "NEW" = text that does not exist yet.
+% ============================================================
+\documentclass[preprint]{aastex631}
+\usepackage{amsmath}
+\usepackage[table]{xcolor}   % cell coloring in appendix tables
+\usepackage{colortbl}        % \cellcolor support
+\usepackage{tikz}            % experiment roadmap (fig:roadmap)
+\usetikzlibrary{positioning,calc,arrows.meta}
+
+\begin{document}
+\title{Physics-Aware Imputation for Astrophysical Datasets with Structured Missingness}
+\author{Agastya Gaur}
+\affiliation{Department of Astronomy, University of Illinois Urbana Champaign, Urbana, IL 61801, USA}
+\author{Athol J. Kemball}
+\affiliation{Department of Astronomy, University of Illinois Urbana Champaign, Urbana, IL 61801, USA}
+
+\begin{abstract}
+  Missing values in physical datasets are rarely random. Selection effects such as flux limits and detection thresholds structure the missingness in a way that biases any downstream analysis. We present SWRF-Impute, a stochastic imputation method for physical data that combines weighted random forests with known physical bounds. The bounds set the range of its initial values and truncate its stochastic draws, and independent chains are pooled into an ensemble of completed datasets that quantifies the uncertainty of each imputed value. We also introduce RSHM, a mask generator that reproduces the selection-driven missingness of the NASA Exoplanet Archive \textit{STELLARHOSTS} catalog. We benchmark SWRF-Impute against six imputation methods on a synthetic stellarhost population built from \textit{Gaia} DR3 stars, under three standard missingness mechanisms and RSHM. SWRF-Impute is found to be the most accurate method for structured missingness. It matches MICE, the leading general-purpose method, in recovering the covariance structure up to moderate missingness, and it is well calibrated under RSHM, although MICE is better calibrated at high missingness under the standard mechanisms. We recommend SWRF-Impute for imputing stellarhost catalogs, and expect its advantage to extend to other physical datasets with value-dependent missingness and known physical bounds.
+\end{abstract}
+
+% ============================================================
+\section{Introduction}
+\label{sec:intro}
+
+\subsection{Structured Missingness in Astronomical Catalogs}
+\label{subsec:catalog-missingness}
+% Restructured 2026-10-04: (1) missingness and why imputation; (2) why physical data is MNAR;
+% (3) imputation history and limitations; (4) gap, SWRF, RSHM, validation.
+Since the first exoplanet discoveries \citep{wolszczanPlanetarySystemMillisecond1992,mayorJupitermassCompanionSolartype1995}, over 6,200 planets have been confirmed orbiting over 5,000 host stars (stellarhosts) \citep{nasaexoplanetarchiveConfirmedPlanetsTable2019}. The stellar parameters of these hosts are compiled in catalogs such as the NASA Exoplanet Archive \textit{STELLARHOSTS} table \citep{nasaexoplanetarchivePlanetarySystemsTable2026}, which are used for population-level studies of how exoplanet occurrence depends on the properties of the host stars \citep{udryStatisticalPropertiesExoplanets2007,winnOccurrenceArchitectureExoplanetary2015,zhuExoplanetStatisticsTheoretical2021a}.
+
+These catalogs are assembled from magnitude-limited surveys such as \textit{Kepler}, which preferentially detect and characterize luminous hosts and under-represent faint, low-mass dwarfs, a form of Malmquist bias \citep{gaidosOBJECTSKEPLERSMIRROR2012}. Observing time is also not allocated uniformly. Bright, photometrically stable hosts receive more spectroscopic follow-up and accumulate more measured parameters \citep{petiguraCaliforniaKeplerSurveyHighresolution2017}. The number of planets detected per host, however, favors smaller stars. Transit depth scales as $(R_p/R_\star)^2$ and radial-velocity reflex amplitude scales inversely with stellar mass, so small, low-mass hosts accumulate more \emph{detected} planets per star \citep{seagerUniqueSolutionPlanet2003,dressingOCCURRENCEPOTENTIALLYHABITABLE2015}, in addition to intrinsically hosting more small planets \citep{howardPLANETOCCURRENCE0252012,muldersStelLARMASSDEPENDENTDROPPLANET2015}. Planet counts and stellar parameters in the catalog are therefore linked by detectability as well as by true occurrence \citep{winnOccurrenceArchitectureExoplanetary2015}.
+
+The same selection effects determine which stellar parameters are measured, and the catalog is heavily incomplete (\autoref{tab:nan_distribution}). Only 590 of its 5,008 hosts (12\%) have measure values for all seven stellar parameters used in this work. An analysis restricted to complete cases would discard 88\% of the catalog, and the hosts it keeps are a selected subset. Population-level analysis of such catalogs therefore needs imputation, which fills in the missing values from the observed ones, taking into account the selection effects that produced the missingness.
+
+This work is restricted to stellar parameters. Including planetary parameters would conflate two distinct observational biases: stellar characterization bias (which parameters are measured for a detected host) and planet detection bias (which planets are found around which stars). The imputation of planetary parameters from the same archive is addressed by \citet{lalandeEstimatingExoplanetMass2024}, and the present work provides a complementary stellar-side methodology.
+
+\subsection{Missingness Mechanisms}
+\label{subsec:mechanisms-background}
+A dataset can be thought of as a fully observed ground truth that is obscured by missingness. The missingness patterns can be classified into three distinct \emph{missingness mechanisms}: Missing Completely at Random (MCAR), Missing at Random (MAR), and Missing Not at Random (MNAR) \citep{rubinInferenceMissingData1976,littleBayesMultipleImputation2002}. The mechanism determines both the validity of downstream analyses and how hard the underlying structure is to recover.
+
+Under MCAR, values are omitted independently of all data, so the observed values remain an unbiased sample of the ground truth. Standard analyses stay valid, though less efficient \citep{rubinInferenceMissingData1976,littleBayesMultipleImputation2002}. Under MAR, missingness depends only on observed values. It can distort the covariance of the observed data, but it can be modeled from the observed data \citep{rubinInferenceMissingData1976,buurenMiceMultivariateImputation2011}.
+
+Under MNAR, missingness depends on the unobserved values themselves. The mechanism cannot be inferred from the observed data, so the observed covariance and parameter estimates are biased, and recovering the underlying distribution requires strong assumptions or external information \citep{rubinInferenceMissingData1976,littleBayesMultipleImputation2002,pereiraImputationDataMissing2024}.
+
+In observational data, missingness is often driven by selection effects, as described in \autoref{subsec:catalog-missingness}, which make it MNAR. Missingness in such datasets is often a textbook MNAR case where the missing values lie in the tails of the observed distribution, beyond the range the observed data cover \citep{littleBayesMultipleImputation2002}.
+
+\subsection{Imputation and Its Limitations}
+\label{subsec:related_work}
+Working only with complete-case analysis is biased under MNAR and discards data \citep{rubinInferenceMissingData1976,littleBayesMultipleImputation2002}, so the need for imputation is apparent. The EM algorithm \citep{dempsterMaximumLikelihoodIncomplete1977} gave a general approach to incomplete data, iterating between estimating the missing values and the model parameters. Multiple imputation \citep{rubinMultipleImputationNonresponse1987} then replaced each missing value with several plausible draws. Analyses run on each completed dataset are pooled with Rubin's rules, so the uncertainty of the imputation carries into the results.
+
+General-purpose imputers followed. KNN imputation fills a missing value with the mean of the most similar rows \citep{troyanskayaMissingValueEstimation2001}. Multiple Imputation by Chained Equations (MICE) imputes each feature in turn from the others and produces a multiple-imputation ensemble \citep{buurenMiceMultivariateImputation2011}. \citet{pereiraImputationDataMissing2024} compared imputation methods under MNAR and found MICE to be a strong general choice when no specially designed method is available. MissForest replaces the regressions of chained imputation with random forests \citep{stekhovenMissForestnonparametricMissingValue2012}.
+
+Some imputation methods focused on the general covariance structure of a catalog rather than exact cell-by-cell estimates. Probabilistic PCA treats missing entries as latent variables \citep{ilinPracticalApproachesPrincipal2010}, and EM-based and regularized iterative PCA are implemented in the \texttt{missMDA} package, which also offers multiple imputation for PCA \citep{josseMissMDAPackageHandling2016}. Though these methods were a step forward in analyzing covariance of datasets with missingness, their point estimates of the components overfit when data are sparse, and capturing their uncertainty requires a Bayesian treatment \citep{ilinPracticalApproachesPrincipal2010}. They are also specific to PCA, rather than producing completed datasets for general analysis.
+
+While general imputation methods like MICE are strong choices for MNAR data, specifically designed case-by-case for MNAR data are also viable options for a specific domain. For example, GSimp imputes left-censored data, a common form of MNAR in metabolomics, with a Gibbs sampler that draws from truncated normal distributions \citep{weiGSimpGibbsSampler2018,wangImprovedGSimpFlexible2023}. 
+
+Imputation has also been applied to astronomical data. \citet{lalandeNumericalDataImputation2023} introduced kNN$\times$KDE, which draws imputed values from a kernel density estimate over nearest neighbors, and \citet{lalandeEstimatingExoplanetMass2024} used it to impute missing planetary masses in the NASA Exoplanet Archive. \citet{campbellFullyBayesianApproach2024} developed a fully Bayesian approach for datasets with derived variables, and \citet{zammitExoplanetHostStar2024} applied fuzzy-clustering imputation to the Hypatia Catalog \citep{hinkelStellarAbundancesSolar2014}.
+
+The imputation methods used today have three limitations for physical catalogs. First, general-purpose imputers do not leverage known physical limits of the data when they are available. Most of them impute within the observed range: KNN averages observed neighbors, MissForest averages observed values in the leaves of its trees, and MICE with predictive mean matching draws observed donor values. If the missing values lie beyond that range, so these methods cannot reach them.
+
+Second, imputation methods flatten the eigenvalue spectrum of the dataset. Mean and median imputation are the extreme case and strongly distort PCA results \citep{drayPrincipalComponentAnalysis2015}, but replacing each missing value with a central or conditional-mean estimate in general understates its variability and weakens its correlations with the other features \citep{littleBayesMultipleImputation2002}. In PCA, weakened correlations shrink the leading eigenvalues and inflate the trailing ones, so the data appear less structured than they are. The flattening grows with the fraction of imputed values.
+
+Third, the methods that do encode the structure of the missingness are built for one kind of data. GSimp is designed for left-censored metabolomics data \citep{weiGSimpGibbsSampler2018}, and the model of \citet{campbellFullyBayesianApproach2024} is built around derived variables. Neither is a general-purpose imputer that can be applied to any dataset.
+
+\subsection{Gap and Contributions}
+\label{subsec:contributions}
+There remains no general-purpose imputer that can leverage the physical bounds of a physical dataset regardless of domain. Such a method would reach values beyond the observed range when the physics allows them, produce an ensemble of completed datasets that keeps the variability of the imputed values, and apply to any dataset whose bounds are known, without a model built for one data type.
+
+We introduce SWRF-Impute (Stochastic Weighted Random Forest-Impute), an iterative random-forest imputer in the MissForest family. It initializes missing values uniformly within their physical bounds, allowing it to make smarter initial guesses and reach values beyond the observed range. SWRF is also stochastic, drawing imputed values from a bounds-respecting truncated normal distribution, which allows for uncertainty propagation and more freedom in refining the initial guesses. Furthermore, SWRF down-weights heavily imputed rows when training its forests, preventing it from relying too strongly on its own guesses and reducing hallucinations. The method outputs a Rubin-poolable ensemble of completed datasets. Domain knowledge enters only through the bounds, so the method itself is not specific to any one kind of data. The rationale for each design choice is given in \autoref{subsec:swrf-rationale}.
+
+Because benchmarks on artificial masks overstate performance on real missingness, as shown for healthcare time series \citep{toyeBenchmarkingMissingData2025}, we also introduce a realistic mask for stellarhost catalogs. We validate SWRF-Impute against six imputation methods on a synthetic stellarhost population with known ground truth, under three standard missingness mechanisms and the realistic one, and score each method on accuracy, covariance structure and uncertainty calibration.
+
+This paper makes three contributions:
+\begin{enumerate}
+  \item \textbf{SWRF-Impute} (\autoref{sec:swrf}), a general-purpose iterative random-forest imputer that uses physical bounds for initialization and as truncation limits, down-weights incomplete training rows, and produces a Rubin-poolable ensemble of completed datasets.
+  \item \textbf{RSHM} (Realistic Stellar Host Missingness) (\autoref{sec:rshm}), a hyperparameter-free MNAR mask generator calibrated to the missingness of the \textit{STELLARHOSTS} catalog, which encodes Malmquist bias and detection-method favorability.
+  \item \textbf{A benchmark} (\autoref{sec:validation}--\autoref{sec:discussion}) of SWRF-Impute against six imputation methods under MCAR, MAR, generic MNAR and RSHM missingness on a synthetic stellarhost population with known ground truth.
+\end{enumerate}
+
+\subsection{Experiment Roadmap}
+\label{subsec:roadmap}
+% NEW (Kemball directive 1).
+
+\begin{figure}[t]
+  \centering
+  \begin{tikzpicture}[
+      font=\small,
+      box/.style={draw, thin, rectangle, align=center, inner sep=4pt,
+                  text width=#1, minimum height=18mm},
+      box/.default=46mm,
+      wide/.style={box=104mm, minimum height=11mm},
+      arr/.style={-{Stealth[length=2mm]}, thin},
+      lab/.style={font=\footnotesize\itshape, align=left},
+    ]
+    % Data (two columns, centres 56 mm apart)
+    \node[box] (cat) at (0,0) {\textit{STELLARHOSTS} catalog\\[1pt]
+      {\footnotesize 5,008 hosts, real missingness\\(\S\ref{subsec:stellarhosts_data})}};
+    \node[box] (gaia) at (58mm,0) {\textit{Gaia} DR3 parameters\\[1pt]
+      {\footnotesize 1,133 fully characterized stars\\(\S\ref{subsec:gaia_data})}};
+    \node[box, below=12mm of gaia] (syn) {Synthetic population\\[1pt]
+      {\footnotesize $N=500$, $P=9$, fully observed\\(\S\ref{subsec:synthetic-population})}};
+    \node[box, below=12mm of cat] (rshm) {RSHM mask generator\\[1pt]
+      {\footnotesize Malmquist bias, detection bias\\(\S\ref{sec:rshm})}};
+    % Pipeline (full width, centred between the two columns)
+    \node[wide, below=9mm of $(rshm.south)!0.5!(rshm.south -| syn.south)$] (mask) {Masking (\S\ref{subsec:masks})\\[1pt]
+      {\footnotesize 4 mechanisms (MCAR, MAR, MNAR, RSHM) $\times$ 6 fractions ($p_{\mathrm{miss}} = 0.1$--$0.6$) $\times$ 30 realizations}};
+    \node[wide, below=6mm of mask] (imp) {Imputation (\S\ref{subsec:methods-compared})\\[1pt]
+      {\footnotesize Mean, Median, KNN, kNN$\times$KDE, MICE, MissForest,\\SWRF-Impute (\S\ref{sec:swrf})}};
+    \node[wide, below=6mm of imp] (eval) {Evaluation against ground truth (\S\ref{subsec:metrics})\\[1pt]
+      {\footnotesize RMSE \quad EigL2 \quad IQR coverage (stochastic methods only)\\all four mechanisms; RSHM cells scored on surviving rows}};
+    \node[wide, below=6mm of eval] (res) {Results (\S\ref{sec:results}) and Discussion (\S\ref{sec:discussion})\\[1pt]
+      {\footnotesize paired significance tests (\S\ref{subsec:results-significance})}};
+
+    \draw[arr] (cat) -- node[lab, right=1mm] {missingness rates $b_p$} (rshm);
+    \draw[arr] (rshm.south) -- (rshm.south |- mask.north);
+    \draw[arr] (gaia) -- node[lab, right=1mm] {500 stars sampled} (syn);
+    \draw[arr] (syn.south) -- node[lab, right=1mm] {$\mathbf{X}$} (syn.south |- mask.north);
+    \draw[arr] (mask) -- (imp);
+    \draw[arr] (imp) -- (eval);
+    \draw[arr] (eval) -- (res);
+    \draw[arr, dashed] (syn.east) -- ++(5mm,0) |- node[lab, pos=0.25, right=1mm] {ground\\truth} (eval.east);
+  \end{tikzpicture}
+  \caption{Experiment roadmap. The real catalog calibrates RSHM and is not imputed. The synthetic population, built from whole \textit{Gaia} DR3 stars, is masked, imputed by seven methods, and scored against its own fully observed values. Section numbers refer to this paper.}
+  \label{fig:roadmap}
+\end{figure}
+
+\autoref{fig:roadmap} summarizes this paper. Two datasets are used and a synthetic dataset is generated (\autoref{sec:data}). The methodology for SWRF (\autoref{sec:swrf}) and RSHM (\autoref{sec:rshm}) are covered. The methodology covers four missingness mechanisms at six missingness fractions, with 30 independent mask realizations per setting (\autoref{sec:validation}). Each completed matrix is scored against the ground truth on RMSE, eigenvalue-spectrum distance (EigL2), and IQR coverage. Results are reported in \autoref{sec:results} and interpreted in \autoref{sec:discussion}.
+
+% ============================================================
+\section{Data}
+\label{sec:data}
+% Three datasets: the STELLARHOSTS catalog (calibrates RSHM), the Gaia DR3
+% astrophysical parameters (whole stars for the synthetic population), and the
+% synthetic population itself (ground truth for every validation experiment).
+
+\subsection{NASA STELLARHOSTS Catalog}
+\label{subsec:stellarhosts_data}
+% Source: L108 (condensed), L150, NaN table L220--246. Cleaning -> Appendix B.
+The \textit{STELLARHOSTS} table of the NASA Exoplanet Archive \citep{nasaexoplanetarchivePlanetarySystemsTable2026}\footnote{Accessed on 2026-02-22 at 11:35:01 CST, returning 47,048 rows.} provides stellar parameters for all systems hosting confirmed exoplanets, with one row per published reference. For systems of multiple gravitationally bound stars, only the parameters of the primary star are included. System parameters carry the \verb|sy_| prefix and stellar parameters the \verb|st_| prefix. After reducing the table to one representative row per host star (\autoref{app:cleaning}), the catalog contains 5,008 unique host stars.
+
+The cleaned catalog is heavily incomplete. \autoref{tab:nan_distribution} lists the accessed features and their missingness.
+
+\begin{table}
+  \centering
+  \begin{tabular}{lrr}
+    \hline
+    \textbf{Parameter} & \textbf{\# NaN} & \textbf{\% NaN} \\
+    \hline
+    \verb|sy_pnum| & 0 & 0.00\% \\
+    \verb|sy_snum| & 0 & 0.00\% \\
+    \verb|st_teff| & 999 & 19.95\% \\
+    \verb|st_rad| & 1040 & 20.77\% \\
+    \verb|st_mass| & 1337 & 26.70\% \\
+    \verb|st_met_FeH| & 2395 & 47.82\% \\
+    \verb|st_logg| & 2793 & 55.77\% \\
+    \verb|st_age| & 2951 & 58.93\% \\
+    \verb|st_dens| & 3338 & 66.65\% \\
+    \verb|st_lum| & 3942 & 78.71\% \\
+    \verb|st_vsin| & 4088 & 81.63\% \\
+    \verb|st_radv| & 4590 & 91.65\% \\
+    \verb|st_rotp| & 4619 & 92.23\% \\
+    \verb|st_met_MH| & 4954 & 98.92\% \\
+    \verb|st_met_mH| & 4996 & 99.76\% \\
+    \verb|st_met_NH| & 5003 & 99.90\% \\
+    \hline
+  \end{tabular}
+  \caption{Distribution of missing values (NaN counts and percentages) across accessed features in the \textit{STELLARHOSTS} catalog. Parameters are sorted by increasing proportion of missing values.}
+  \label{tab:nan_distribution}
+\end{table}
+
+In this paper, the catalog is not imputed directly. Its missingness pattern is used to calibrate the RSHM mask generator (\autoref{sec:rshm}).
+
+\subsection{Gaia DR3 Astrophysical Parameters}
+\label{subsec:gaia_data}
+% Source: NEW. Facts from src/data_prep/clean_gaia.py, src/data.py
+% (make_synthetic_population) and data/raw/AstrophysicalParameters_000000-003111.csv.
+% Rewritten 2026-10-03: whole stars replace independent per-parameter pools.
+% TODO: confirm the partition's sky coverage (HEALPix range in the bulk file name)
+% before saying anything about it in the text.
+
+\textit{Gaia} DR3 \citep{prustiGaiaMission2016,vallenariGaiaDataRelease2023} provides astrophysical parameters for about 470 million sources. The table holds parameters inferred for \textit{Gaia} sources by the Apsis processing chain \citep{creeveyGaiaDataRelease2023}.
+
+We use a single partition of the bulk-download release\footnote{\url{https://cdn.gea.esac.esa.int/?prefix=Gaia/gdr3/Astrophysical_parameters/astrophysical_parameters/} \texttt{AstrophysicalParameters\_000000-003111}. Downloaded on 2026-03-14, containing 522,875 sources.}. Unlike the \textit{STELLARHOSTS} catalog, this sample is not restricted to planet hosts.
+
+\autoref{tab:gaia_columns} lists the \textit{Gaia} columns matched to a stellar parameter from the \textit{STELLARHOSTS} catalog. $\mathrm{[Fe/H]}$ metallicity was derived as $\mathrm{[Fe/H]} = \mathrm{[Fe/M]} + \mathrm{[M/H]}$ from the GSP-Spec abundances, and luminosity is converted to $\log_{10}(L/L_\odot)$. Only stars with all seven parameters measured are kept for analysis, which leaves a pool of 1,133 fully characterized stars.
+
+\begin{table}
+  \centering
+  \begin{tabular}{lllr}
+    \hline
+    \textbf{Parameter} & \textbf{\textit{Gaia} DR3 column} & \textbf{Apsis module} & \textbf{Values} \\
+    \hline
+    \verb|st_teff| & \verb|teff_gspphot| & GSP-Phot & 216,490 \\
+    \verb|st_rad| & \verb|radius_gspphot| & GSP-Phot & 216,490 \\
+    \verb|st_mass| & \verb|mass_flame| & FLAME & 85,603 \\
+    \verb|st_met_FeH| & \verb|fem_gspspec| + \verb|mh_gspspec| & GSP-Spec & 1,901 \\
+    \verb|st_lum| & $\log_{10}$ \verb|lum_flame| & FLAME & 155,470 \\
+    \verb|st_logg| & \verb|logg_msc1| & MSC & 170,182 \\
+    \verb|st_age| & \verb|age_flame| & FLAME & 80,096 \\
+    \hline
+    \multicolumn{3}{l}{All seven measured} & 1,133 \\
+    \hline
+  \end{tabular}
+  \caption{\textit{Gaia} DR3 columns used for the synthetic population. \textbf{Values} is the number of non-missing entries in the partition used. The last row is the number of stars with every parameter measured, which is the pool the synthetic population is drawn from.}
+  \label{tab:gaia_columns}
+\end{table}
+
+\subsection{Synthetic Stellarhost Population}
+\label{subsec:synthetic-population}
+% Source: L152--204.
+
+The validation studies employ a synthetic stellar host population. The synthetic population only uses features from the \textit{STELLARHOSTS} catalog that have a missingness fraction of less than 80\% (\autoref{tab:nan_distribution}), and are avaliable in the \textit{Gaia} DR3 astrophysical parameters (\autoref{tab:gaia_columns}). These are the seven stellar parameters listed in \autoref{tab:gaia_columns}, along with the system parameters \verb|sy_pnum| and \verb|sy_snum|.
+
+The synthetic population is designed to represent a general stellarhost population that does not inherit the selection biases of the \textit{STELLARHOSTS} catalog. The synthetic population is drawn from the empirical Gaia DR3 stellar population rather than from known exoplanet host stars, which avoids inheriting selection effects associated with exoplanet detection and characterization.
+
+\verb|sy_snum| and \verb|sy_pnum| are then assigned randomly using a shifted Poisson distribution.
+\begin{equation}
+  \verb|sy_snum| \sim \text{Poisson}(0.1) + 1,
+\end{equation}
+\begin{equation}
+  \verb|sy_pnum| \sim \text{Poisson}(1.5) + 1.
+\end{equation}
+
+Randomly assigned planet and star counts create a synthetic population with no pre-existing correlation between stellar parameters and planet count. To make the population more realistic, two correlations are injected. First, the planet count is reduced by the number of companion stars, ensuring at least one planet remains:
+\begin{equation}
+  \verb|sy_pnum| \leftarrow \text{max}(1,\verb|sy_pnum| - (\verb|sy_snum|-1)).
+\end{equation}
+This encodes system with multiple stars being less likely to host a large number of planets due to higher gravitational interference. One planet is retained since a stellarhost, by definition, must have at least one planet.
+
+Second, a planet-metallicity correlation \citep{fischerPlanetMetallicityCorrelation2005,johnsonGiantPlanetOccurrence2010} is imposed by increasing the metallicity of each star by 20\% of its absolute value per planet:
+\begin{equation}
+  \verb|st_met_FeH| \leftarrow \verb|st_met_FeH| + 0.2|\verb|st_met_FeH||\verb|sy_pnum|.
+\end{equation}
+
+The coefficients of these injected correlations are intentionally approximate. The synthetic population is designed to carry generally realistic correlations, not
+to reproduce the exact physical laws.
+
+The physical relations among temperature, radius, luminosity, mass and surface gravity are present only as they appear in the measured \textit{Gaia} values, with their measurement scatter. No column is an exact function of the others, so the covariance structure has no artificially degenerate directions.
+
+The data matrix is $\mathbf{X} \in \mathbb{R}^{N \times P}$ with $N = 500$ synthetic stars and $P = 9$ features. The features are listed in \autoref{tab:synth_data_parameters}.
+
+\begin{table*}
+  \centering
+  \begin{tabular}{lll}
+    \hline
+    \textbf{Parameter} & \textbf{Description} & \textbf{Source} \\
+    \hline
+    \verb|sy_pnum| & Number of Planets & Shifted Poisson ($\lambda = 1.5$), \verb|sy_snum| scaled \\
+    \verb|sy_snum| & Number of Stars in System & Shifted Poisson ($\lambda = 0.1$) \\
+    \verb|st_teff| & Stellar Effective Temperature [K] & Gaia DR3 star \\
+    \verb|st_rad|  & Stellar Radius [R$_\odot$] & Gaia DR3 star \\
+    \verb|st_mass| & Stellar Mass [M$_\odot$] & Gaia DR3 star \\
+    \verb|st_met_FeH| & Stellar Metallicity [Fe/H] [dex] & Gaia DR3 star, \verb|sy_pnum| scaled \\
+    \verb|st_lum|  & Stellar Luminosity [$\log_{10}(L_\odot)$] & Gaia DR3 star \\
+    \verb|st_logg| & Stellar Surface Gravity [log$_{10}$(cm/s$^2$)] & Gaia DR3 star \\
+    \verb|st_age|  & Stellar Age [Gyr] & Gaia DR3 star \\
+    \hline
+  \end{tabular}
+  \caption{Features of the synthetic stellar host population used in all validation studies. All seven stellar parameters of a row come from the same \textit{Gaia} DR3 star.}
+  \label{tab:synth_data_parameters}
+\end{table*}
+
+The resulting synthetic population is constructed to reflect the distributional properties of real exoplanet host stars while providing a fully observed ground truth matrix with no pre-existing missingness. This allows rigorous evaluation across all four mechanisms (MCAR, MAR, MNAR, RSHM) without the confound of pre-existing real-world missingness in the baseline.
+
+% ============================================================
+\section{SWRF-Impute}
+\label{sec:swrf}
+
+SWRF-Impute (Stochastic Weighted Random Forest Impute) is an iterative imputation algorithm introduced in this work. It combines weighted random forest regression with stochastic draws to impute missing values while respecting physical bounds. The algorithm is designed to handle physical data with structured missingness, particularly those that are MNAR, and to produce multiple imputed datasets for uncertainty quantification.
+
+\subsection{Notation}
+\label{subsec:swrf-notation}
+A dataset of $N$ samples and $P$ features can be represented as the data matrix $\mathbf{X} \in \mathbb{R}^{N \times P}$. $\mathbf{X}$ may contain missing values.
+
+The column $\mathbf{X}_{i,p} \in \mathbb{R}^N$ represents feature $p$. The matrix $\mathbf{X}_{i,-p} \in \mathbb{R}^{N\times(P-1)}$ represents all features in the dataset excluding feature $p$.
+
+Each feature $p$ has observed values $O_p$ and missing $M_p$ defined as
+\begin{equation}
+  O_p = \{i \in \{1,\dots,N\} : \mathbf{X}_{i,p} \text{ is observed} \}
+\end{equation}
+\begin{equation}
+  M_p = \{i \in \{1,\dots,N\} : \mathbf{X}_{i,p} \text{ is missing} \}
+\end{equation}
+The length of these lists are denoted as $|O_p|$ and $|M_p|$.
+
+The observed values of feature $p$ are represented as $\mathbf{X}_{O_p,p} \in \mathbb{R}^{|O_p|}$. The other features corresponding to the observed rows of feature $p$ are represented as $\mathbf{X}_{O_p,-p} \in \mathbb{R}^{|O_p| \times (P-1)}$. Missing rows can be represented similarly.
+
+\subsection{Initialization}
+\label{subsec:swrf-init}
+Each feature $p$ may be assigned a physical interval $(l_p,\, u_p)$. Either or both bounds may be absent. The bounds used for the synthetic stellarhost features (\autoref{tab:synth_data_parameters}) are listed in \autoref{app:bounds}. Let $\bar{x}_{O_p,p}$ denote $\mathrm{mean}\left(\mathbf{X}_{O_p,p}\right)$, the mean of the observed values of feature $p$. The missing values in $\mathbf{X}_{i,p}$ are initialized using the physical bounds.
+
+If both bounds are provided, values are drawn from a uniform distribution:
+\begin{equation}
+  x^{(0)}_{m,p} \sim \mathrm{Uniform} \left(l_p, u_p\right), \quad m \in M_p.
+\end{equation}
+If only the lower bound is provided, the upper endpoint is set by reflecting $l_p$ about the observed mean, producing a symmetric window of width $2(\bar{x}_{O_p,p} - l_p)$ centered at the mean:
+\begin{equation}
+  x^{(0)}_{m,p} \sim \mathrm{Uniform} \left(l_p, \bar{x}_{O_p,p} + (\bar{x}_{O_p,p} - l_p)\right), \quad m \in M_p.
+\end{equation}
+Symmetrically, if only the upper bound is provided:
+\begin{equation}
+  x^{(0)}_{m,p} \sim \mathrm{Uniform} \left(\bar{x}_{O_p,p} - (u_p - \bar{x}_{O_p,p}), u_p\right), \quad m \in M_p.
+\end{equation}
+If no bounds are provided, missing values are drawn from a normal distribution with the observed mean $\bar{x}_{O_p,p}$ and variance\footnote{Replaced by $1$ in the degenerate $\mathrm{Var}\left(\mathbf{X}_{O_p,p}\right) = 0$ case} $\mathrm{Var}\left(\mathbf{X}_{O_p,p}\right)$:
+\begin{equation}
+  x^{(0)}_{m,p} \sim \mathcal{N}\left(\bar{x}_{O_p,p}, \mathrm{Var}\left(\mathbf{X}_{O_p,p}\right)\right), \quad m \in M_p.
+\end{equation}
+
+The resulting matrix $\mathbf{X}^{(0)}$ is fully observed, and the indices of imputed values $M_p$ are still tracked for each feature.
+
+Unlike mean-fill, the initial values span the plausible range of each feature, including its tails. Depending on the choice of bounds, the algorithm can explore values outside of the observed range in the dataset. This is especially helpful for data affected by significant observational bias.
+
+\subsection{Iteration}
+\label{subsec:swrf-iteration}
+The initialized matrix $\mathbf{X}^{(0)}$ is the first matrix in a series of a set number $T$ of iterations. At each iteration $t$, SWRF-Impute updates the missing values using one regression step and $k$ draw steps.
+
+\subsubsection{Weighted Random Forest Regression}
+\label{subsec:swrf-rf}
+Similar to MissForest \citep{stekhovenMissForestnonparametricMissingValue2012}, random forest regression models can be used to predict $\mathbf{X}^{(t)}_{M_p,p}$ given the result of the previous iteration $\mathbf{X}^{(t-1)}$.
+
+For each feature $p$, a weighted random forest (WRF) $\hat{f}^{(t)}_p : \mathbb{R}^{P-1} \rightarrow \mathbb{R}$ is trained on the target-predictor set $\{( \mathbf{X}^{(t-1)}_{O_p,p}, \mathbf{X}^{(t-1)}_{O_p,-p} )\}$. Each row in this set is weighted according to the number of originally observed values in the predictor. Explicitly, the weight for row $i$ in the target-predictor set is calculated as
+
+\begin{equation}
+  w_i = \left(\frac{\sum_{j \in -p} \mathbf{1}{\{\mathbf{X}_{i,j} \text{ observed}\}}}{P-1}\right)^\alpha
+\end{equation}
+
+This prioritizes rows with more originally observed values when training the WRF. Increasing the hyperparameter $\alpha$ gives more weight to those rows.
+
+With this weighting scheme, the WRF is less likely to make its predictions based on rows that have been heavily imputed in previous iterations. This prevents the model from falling into a feedback loop where it continually reinforces its own predictions. The weights do not change across iterations.
+
+Formally, for each iteration $t$,
+\begin{equation}
+  \hat{f}^{(t)}_p = \text{Train}\left(\{( \mathbf{X}^{(t-1)}_{O_p,p}, \mathbf{X}^{(t-1)}_{O_p,-p} )\},w\right)
+\end{equation}
+
+\subsubsection{Stochastic Step}
+\label{subsec:swrf-stochastic}
+Given a trained WRF $\hat{f}^{(t)}_p$ for every feature $p$, the missing values are redrawn $K_{\mathrm{draw}}$ times. Let $\mathbf{X}^{(t,0)} = \mathbf{X}^{(t-1)}$, and let $\mathbf{X}^{(t,k)}$ be the matrix after draw $k$.
+
+Each draw passes through the features in order $p = 1, \dots, P$ and overwrites $\mathbf{X}_{M_p,p}$ in place. This means that the predictors of feature $p$ hold draw $k$ values for features $1, \dots, p-1$ and draw $(k-1)$ values for features $p+1, \dots, P$. These predictors are denoted $\tilde{\mathbf{X}}^{(t,k)}_{M_p,-p}$. Observed values are never changed.
+
+For each missing value $m \in M_p$, each of the $B$ trees of $\hat{f}^{(t)}_p$ gives a prediction $\hat{f}^{(t)}_{p,b}\left(\tilde{\mathbf{X}}^{(t,k)}_{m,-p}\right)$. Their mean is the WRF prediction
+\begin{equation}
+  \mu^{(t,k)}_{m,p} = \mathrm{mean}_{b=1}^{B}\left[\hat{f}^{(t)}_{p,b}\left(\tilde{\mathbf{X}}^{(t,k)}_{m,-p}\right)\right],
+\end{equation}
+and their standard deviation is the intra-forest standard deviation
+\begin{equation}
+  \sigma^{(t,k)}_{m,p} = \mathrm{Std}_{b=1}^{B}\left[\hat{f}^{(t)}_{p,b}\left(\tilde{\mathbf{X}}^{(t,k)}_{m,-p}\right)\right].
+\end{equation}
+Bootstrap samples and random feature subsets make the trees disagree \citep{wagerConfidenceIntervalsRandom2014,mentchQuantifyingUncertainty2016}. Rows in sparse or uncertain regions of feature space therefore receive wider draws than well-constrained rows.
+
+The new value is drawn from a normal distribution truncated to the physical bounds:
+\begin{equation}
+  x^{(t,k)}_{m,p} \sim \mathrm{TruncNorm}\left(\mu^{(t,k)}_{m,p}, \left(\beta\,\sigma^{(t,k)}_{m,p}\right)^2, l_p, u_p\right), \quad m \in M_p.
+\end{equation}
+An absent bound is set to $-\infty$ or $+\infty$. Truncated normals keep the draws stochastic while enforcing hard bounds, and have been used in similar imputers \citep{weiGSimpGibbsSampler2018,wangImprovedGSimpFlexible2023}. The hyperparameter $\beta$ scales the width of the draws\footnote{The width $\beta\,\sigma^{(t,k)}_{m,p}$ is floored at $10^{-6}$ so the draw is always defined.}. Increasing $\beta$ spreads the draws further from the WRF prediction.
+
+The WRFs are not retrained between draws. After each draw, the completed matrix $\mathbf{X}^{(t,k)}$ is saved as a snapshot. The result of the iteration is the last draw, $\mathbf{X}^{(t)} = \mathbf{X}^{(t,K_{\mathrm{draw}})}$, which is used to train the WRF in the next iteration.
+
+\subsection{Output}
+\label{subsec:swrf-output}
+SWRF-Impute runs until a set number of iterations $T$ is reached. Each iteration produces $K_{\mathrm{draw}}$ snapshots of the data matrix, which are saved for later analysis. The snapshots form a Markov chain of possible completed datasets.
+The first $b$ snapshots of each chain can be discarded as burn-in.
+
+To avoid relying on a single chain, $M$ independent chains can be run from independent initializations, with their post-burn-in matrices pooled into a single ensemble of $K$ completed datasets.
+
+The ensemble can be used as is, or a final imputed dataset can be obtained by averaging the imputed values. Probability distributions for each cell can be obtained as well. In this way, SWRF-Impute not only calculates an imputed dataset, but also quantifies uncertainty for each missing value.
+
+Overall, the weighting exponent $\alpha$, draw width $\beta$, number of iterations $T$, number of draws $K_{\mathrm{draw}}$, number of chains $M$, and burn-in length $b$ are hyperparameters that can be tuned for each dataset. The settings used for validation in this paper are given in \autoref{subsec:methods-compared}.
+
+\subsubsection{Pooling with Rubin's Rules}
+\label{subsec:swrf-rubin}
+The $K$ completed datasets of the ensemble can be combined with Rubin's rules \citep{rubinMultipleImputationNonresponse1987}, summarized here. Let $Q$ be any quantity estimated from a complete dataset, such as a mean, a regression coefficient or an eigenvalue. Let $\hat{Q}_k$ be its estimate from completed dataset $k$, and $U_k$ the variance of that estimate. The pooled estimate is the mean over the ensemble,
+\begin{equation}
+  \bar{Q} = \frac{1}{K}\sum_{k=1}^{K} \hat{Q}_k.
+\end{equation}
+Its uncertainty has two parts. The within-imputation variance $W$ is the average uncertainty of each completed-data estimate, and the between-imputation variance $B$ is the spread of the estimates across the ensemble:
+\begin{equation}
+  W = \frac{1}{K}\sum_{k=1}^{K} U_k, \qquad B = \frac{1}{K-1}\sum_{k=1}^{K} \left(\hat{Q}_k - \bar{Q}\right)^2.
+\end{equation}
+The total variance is
+\begin{equation}
+  T = W + \left(1 + \frac{1}{K}\right) B.
+\end{equation}
+$W$ is the uncertainty the analysis would have with no missing data. $B$ is the extra uncertainty caused by not knowing the missing values, and the factor $1 + 1/K$ corrects for the finite size of the ensemble.
+
+The rules assume that each completed dataset is an independent draw from the predictive distribution of the missing values. SWRF-Impute approximates this with stochastic draws, burn-in, and pooling across independent chains. Snapshots within a chain are correlated, so a single chain would understate $B$, which is one reason several chains are pooled.
+
+In this paper, $\bar{Q}$ is used as the point estimate in the validation metrics (\autoref{subsec:metrics}). For RMSE, $Q$ is the imputed value of each cell. For EigL2, $Q$ is the eigenvalue spectrum.
+
+\subsection{Design Rationale}
+\label{subsec:swrf-rationale}
+SWRF-Impute initializes missing values uniformly within their physical bounds instead of at the column mean. The starting values are therefore dispersed and physically plausible, and they cover the tails of each feature, where MNAR missingness concentrates the missing values. The WRFs then refine these starts using relationships learned from the observed data.
+
+The stochastic draws let each chain keep moving during refinement rather than locking onto its first prediction. Row weighting limits the influence of heavily imputed rows, so a chain is less likely to reinforce structure that exists only in its own imputations. Burn-in discards the early snapshots, which still reflect the random start.
+
+Each chain starts from a different dispersed configuration. Pooling several chains therefore gives an ensemble that does not depend on any single start.
+
+% ============================================================
+\section{Realistic Stellar-Host Missingness (RSHM)}
+\label{sec:rshm}
+
+\subsection{Overview}
+\label{subsec:rshm-overview}
+RSHM is an MNAR mask generator introduced in this work. It simulates the selection effects that make confirmed-host catalogs such as \textit{STELLARHOSTS} incomplete. Detecting a planet around a star is itself a biased selection event, and its outcome correlates with the stellar parameters that are measured afterward. The probability that a parameter is missing therefore depends on the unobserved parameters themselves \citep{littleBayesMultipleImputation2002,gaidosOBJECTSKEPLERSMIRROR2012}.
+
+RSHM has no hyperparameters. It scores every cell from the $z$-scores of three stellar parameters, maps the score to a missingness probability, and averages that probability with the missingness rate of the real catalog. A single budget $p_{\mathrm{miss}}$ is then split evenly between deleting rows (stars never detected) and masking cells (stars detected but incompletely characterized).
+
+\subsection{Notation}
+\label{subsec:rshm-notation}
+RSHM takes a fully observed matrix $\mathbf{X} \in \mathbb{R}^{N \times P}$. Unlike in \autoref{sec:swrf}, $\mathbf{X}$ has no missing values. In this paper it is the synthetic population (\autoref{subsec:synthetic-population}).
+
+Let $z^{\mathrm{lum}}_i$, $z^{\mathrm{rad}}_i$ and $z^{\mathrm{mass}}_i$ denote the $z$-scores of the luminosity, radius and mass of row $i$ within $\mathbf{X}$.
+
+The planet and star counts must be known for a star to appear in the catalog at all, so they are never masked. The remaining features form the maskable set $S$.
+
+Let $b_p$ denote the missingness rate of feature $p$ in the cleaned catalog (\autoref{tab:nan_distribution}).
+
+\subsection{Signed Score}
+\label{subsec:rshm-score}
+Each cell receives a signed score $L_{i,p}$, initialized to zero. A higher score makes the cell more likely to be missing. The score combines two detection biases.
+
+\subsubsection{Malmquist Bias}
+\label{subsec:rshm-malmquist}
+The first source of observation bias in stellarhost data comes from detecting the stars themselves. Magnitude-limited surveys such as \textit{Kepler} under-represent faint stars \citep{gaidosOBJECTSKEPLERSMIRROR2012}, and faint stars that are detected receive less follow-up characterization \citep{petiguraCaliforniaKeplerSurveyHighresolution2017}. The score of rows is raised inversely to their luminosity:
+\begin{equation}
+  L_{i,p} \leftarrow L_{i,p} - z^{\mathrm{lum}}_i, \quad p \in S.
+\end{equation}
+No separate temperature term is applied. Luminosity is strongly correlated with $T_{\mathrm{eff}}$ in real stars, so the luminosity term already carries the temperature dependence.
+
+\subsubsection{Detection-Method Favorability}
+\label{subsec:rshm-detection}
+The second step comes from detecting exoplanets around a star. Transit and radial-velocity (RV) surveys account for most confirmed exoplanet detections \citep{winnOccurrenceArchitectureExoplanetary2015,akesonNASAExoplanetArchive2013}. Each method favors a different kind of star. Transit depth scales as $(R_p/R_\star)^2$ \citep{seagerUniqueSolutionPlanet2003}, so transit hosts tend to be luminous and small \citep{christiansenDerivationPropertiesValue2012,dressingOCCURRENCEPOTENTIALLYHABITABLE2015}. RV reflex velocity grows as stellar mass falls, so RV favors low-mass stars \citep{haraStatisticalMethodsExoplanet2023}. The favorability of row $i$ for each method is scored as
+\begin{equation}
+  s^{\mathrm{tr}}_i = z^{\mathrm{lum}}_i - z^{\mathrm{rad}}_i, \qquad s^{\mathrm{RV}}_i = -z^{\mathrm{mass}}_i.
+\end{equation}
+
+A star favorable to either method is more likely to have its parameters measured. Therefore, the score of each cell is lowered by the sum of the two favorability scores:
+\begin{equation}
+  L_{i,p} \leftarrow L_{i,p} - \left(s^{\mathrm{tr}}_i + s^{\mathrm{RV}}_i\right), \quad p \in S.
+\end{equation}
+
+Transit photometry does not provide spectroscopic abundances, so the spectroscopic parameters like metallicity are less likely to be measured. For transit-favorable but RV-unfavorable stars, the score of metallicity is raised:
+\begin{equation}
+  L_{i,\mathrm{met}} \leftarrow L_{i,\mathrm{met}} + \left(s^{\mathrm{tr}}_i + s^{\mathrm{RV}}_i\right) \quad \text{if } s^{\mathrm{tr}}_i \geq 0 \text{ and } s^{\mathrm{RV}}_i \leq 0.
+\end{equation}
+
+\subsection{Probability Mapping}
+\label{subsec:rshm-probability}
+The score is mapped to a probability with the standard-normal CDF $\Phi$ and averaged with the catalog rate:
+\begin{equation}
+  \pi_{i,p} =
+  \begin{cases}
+    \tfrac{1}{2}\left(\Phi\left(L_{i,p}\right) + b_p\right), & p \in S, \\
+    0, & p \notin S.
+  \end{cases}
+\end{equation}
+A zero score maps to $\Phi(0) = 0.5$. The catalog rate carries the relative missingness of the features in the real catalog, and the score sets which rows within each feature are likely to be missing.
+
+\subsection{Row Deletion and Cell Sampling}
+\label{subsec:rshm-sampling}
+The budget of $n = \lfloor p_{\mathrm{miss}} N P \rfloor$ cells is split evenly. The first half deletes rows. Let
+\begin{equation}
+  \bar{\pi}_i = \mathrm{mean}_{p \in S}\left(\pi_{i,p}\right)
+\end{equation}
+be the average missingness probability of row $i$. The $\lfloor n/(2P) \rfloor$ rows with the highest $\bar{\pi}_i$ are deleted. These are the stellarhosts that exist, but were not detected. Let $R$ denote the set of surviving rows.
+
+The second half masks cells. $\lfloor n/2 \rfloor$ cells are drawn without replacement from the surviving rows, with probability proportional to $\pi_{i,p}$. The count features have $\pi_{i,p} = 0$ and are never masked.
+
+RSHM returns the surviving rows $\mathbf{X}_{R}$ with the drawn cells removed. Both the deletion and the cell mask depend on the values being removed, so RSHM is MNAR. Unlike the generic MNAR mask (\autoref{subsec:masks}), its structure follows a physical model of how detection depends on stellar parameters.
+
+\subsection{Consequences for Evaluation}
+\label{subsec:rshm-evaluation}
+Deleted rows never reach the imputer and are not scored. The masked cells of $\mathbf{X}_{R}$ have ground truth, so RMSE and IQR coverage are computed on them as for the other mechanisms. They measure how well a method completes the catalog of detected stars.
+
+EigL2 is computed against the eigenvalue spectrum of the full $\mathbf{X}$, not of $\mathbf{X}_{R}$. It measures how close the spectrum of the imputed catalog lies to that of the population before any stars were removed. Row deletion alone moves the spectrum, so even a perfect imputation of $\mathbf{X}_{R}$ has a non-zero EigL2 under RSHM.
+
+% ============================================================
+\section{Validation Design}
+\label{sec:validation}
+% Abridged 2026-09-28 from preprint L351--426 and L508--586. Subsections follow the
+% order of fig:roadmap: masking -> imputation -> evaluation.
+Following the middle rows of \autoref{fig:roadmap}, SWRF-Impute is benchmarked against six other imputation methods on the synthetic stellarhost population (\autoref{subsec:synthetic-population}). Every experiment starts from the fully observed synthetic population ($N = 500$, $P = 9$). The population is masked under four mechanisms (MCAR, MAR, MNAR and RSHM), each at six missingness fractions $p_{\mathrm{miss}} \in \{0.1,\,0.2,\,0.3,\,0.4,\,0.5,\,0.6\}$. Each mechanism-fraction combination is repeated with $n_{\mathrm{tot}} = 30$ independent mask realizations, giving 720 masked matrices. Within each realization, all seven methods receive the same masked matrix. Each completed matrix is scored against the ground truth on RMSE, eigenvalue-spectrum distance (EigL2) and IQR coverage. Under RSHM, RMSE and IQR coverage are computed on the surviving rows and EigL2 against the full population (\autoref{subsec:rshm-evaluation}). Random seeds and software are given in \autoref{app:reproducibility}.
+
+\subsection{Missingness Mechanisms}
+\label{subsec:masks}
+% Source: MCAR L383--392; MAR L394--409; MNAR L411--426. Restructured 2026-10-04 to
+% follow the notation of Sec. 4 (rows i, features p, weights pi_{i,p}).
+MCAR, MAR and MNAR masks are generated by one shared procedure. Each takes the fully observed $\mathbf{X}$, assigns every cell a masking weight $\pi_{i,p} \geq 0$, and draws $n = \lfloor p_{\mathrm{miss}} N P \rfloor$ cells without replacement with probability proportional to $\pi_{i,p}$. The mechanisms differ only in their weights. Unlike RSHM (\autoref{sec:rshm}), they delete no rows and may mask the count features\footnote{MAR retains one feature per row by construction. For MCAR and MNAR, one feature $p_i$ is chosen uniformly at random in each row $i$, and $\pi_{i,p_i}$ is set to zero. No imputer receives an all-missing row.}.
+
+Let $z_{i,p}$ denote the $z$-score of $\mathbf{X}_{i,p}$ within feature $p$. MAR and MNAR weight a value by how extreme it is, using the two-tailed standard-normal probability
+\begin{equation}
+  w(z) = \mathrm{erf}\left(\frac{|z|}{\sqrt{2}}\right) = P\left(|Z| \leq |z|\right), \quad Z \sim \mathcal{N}(0,1).
+  \label{eq:tail-weight}
+\end{equation}
+A typical value ($z = 0$) has zero weight, and the weight approaches one in the tails.
+
+\paragraph{MCAR.} All cells have equal weight, so the mask is independent of the data.
+
+\paragraph{MAR.} A trigger feature $f$ is chosen uniformly at random. Every non-trigger cell in row $i$ receives the tail weight of the trigger value, $w(z_{i,f})$:
+\begin{equation}
+  \pi_{i,p} =
+  \begin{cases}
+    w\left(z_{i,f}\right), & p \neq f, \\
+    0, & p = f.
+  \end{cases}
+\end{equation}
+The trigger feature itself is never masked, so missingness depends on an observed variable. Rows with extreme trigger features are the most likely to lose data. The construction is loosely based on \citet{toyeBenchmarkingMissingData2025}.
+
+\paragraph{MNAR.} Each cell receives the tail weight of its own value, $w(z_{ij})$:
+\begin{equation}
+  \pi_{i,p} = w\left(z_{i,p}\right).
+\end{equation}
+Rows with extreme features are the most likely to be missing, as in catalogs where they are the hardest to measure. The weights depend on the masked values themselves, so MNAR is non-ignorable.
+
+\paragraph{RSHM.} RSHM (\autoref{sec:rshm}) is the domain-specific mechanism. Unlike the other three, it removes whole rows as well as individual cells.
+
+\subsection{Comparison Methods}
+\label{subsec:methods-compared}
+% Source: rationale L80--88 (abridged); configuration L514--531; hyperparameter table
+% L537--570. kNNxKDE fix: kept the L524 footnote; the L848 Discussion copy is dropped.
+SWRF-Impute is compared with six imputation methods from three families, ranging from simple point estimators to multiple-imputation ensembles. Each is included to isolate a different baseline behavior. \autoref{tab:hp-summary} lists every hyperparameter.
+
+\paragraph{Simple baselines.} \textbf{Mean} and \textbf{Median} imputation replace each missing cell with the observed column mean or median. They ignore all inter-feature correlations and collapse each feature toward its center \citep{drayPrincipalComponentAnalysis2015}. They serve as lower-bound references.
+
+\paragraph{Neighborhood methods.} \textbf{KNN} imputes each missing cell as the mean of the corresponding values in the $k$ most similar rows, measured by NaN-weighted Euclidean distance \citep{troyanskayaMissingValueEstimation2001}. It is the canonical non-parametric point estimator. \textbf{kNN$\times$KDE} \citep{lalandeNumericalDataImputation2023} is its probabilistic extension for multimodal data, which \citet{lalandeEstimatingExoplanetMass2024} applied to exoplanet masses, a parallel application to this work. For each missing cell it draws $K$ values from a softmax-weighted kernel density estimate over the nearest neighbors. Because these defaults were calibrated on min-max-normalized data, kNN$\times$KDE is run on a $[0,1]$-normalized view of each masked matrix, and its draws are mapped back to the original scale afterward.\footnote{The released implementation of \citet{lalandeNumericalDataImputation2023} contains one code-level defect. The function \texttt{impute\_samples} executes \texttt{return None} upon encountering the first missingness pattern with no complete-case donors, abandoning imputation for all remaining patterns in the dataset. We replaced this early exit with \texttt{continue}, and cells belonging to no-donor patterns are assigned the column mean as a fallback. All other algorithmic choices are unchanged from the original.}
+
+\paragraph{Iterative methods.} \textbf{MICE} \citep{buurenMiceMultivariateImputation2011} is the canonical multiple-imputation method. It is implemented with \texttt{statsmodels.imputation.mice}, using ordinary least squares with predictive mean matching. Its $K = 20$ imputations come from $M = 5$ independent chains, each initialized by mean-fill, run for 10 burn-in cycles and then sampled at 4 post-burn-in snapshots. MICE is the dominant method in applied statistics and the primary multiple-imputation baseline. \textbf{MissForest} \citep{stekhovenMissForestnonparametricMissingValue2012} is implemented with scikit-learn's \texttt{IterativeImputer} and a \texttt{RandomForestRegressor}. It is near-deterministic for a fixed seed, so it is run once per masked matrix and treated as a point estimator. As the direct predecessor of SWRF-Impute, it isolates the effect of row weighting and stochastic draws. \textbf{SWRF-Impute} (\autoref{sec:swrf}) runs $T = 4$ iterations with $K_{\mathrm{draw}} = 3$ draws per iteration and discards the first 8 snapshots as burn-in, leaving 4 matrices per chain. $M = 5$ chains are pooled into a $K = 20$ ensemble. The physical bounds of \autoref{app:bounds} are enforced throughout.
+
+\begin{table}
+  \centering
+  \begin{tabular}{lll}
+    \hline
+    \textbf{Method} & \textbf{Parameter} & \textbf{Value} \\
+    \hline
+    KNN             & neighbors $k$                        & 5 \\
+    \hline
+    kNN$\times$KDE  & bandwidth $h$                        & 0.03 \\
+                    & temperature $\tau$                   & $1/50$ \\
+                    & ensemble draws $K$                   & 20 \\
+    \hline
+    MICE            & EM iterations (\texttt{max\_iter})   & 10 \\
+                    & chains $M$                           & 5 \\
+                    & per-chain burn-in $T_{\mathrm{burn}}$ & 10 \\
+                    & post-burn-in matrices per chain      & 4 \\
+                    & ensemble draws $K$                   & 20 \\
+    \hline
+    MissForest      & RF trees $B$                         & 30 \\
+                    & max tree depth $d_{\max}$            & 10 \\
+                    & EM iterations (\texttt{max\_iter})   & 10 \\
+    \hline
+    SWRF-Impute     & RF trees $B$                         & 30 \\
+                    & max tree depth $d_{\max}$            & 10 \\
+                    & per-chain iterations $T$             & 4 \\
+                    & per-iteration draws $K_{\mathrm{draw}}$  & 3 \\
+                    & chains $M$           & 5 \\
+                    & per-chain burn-in $T_{\mathrm{burn}}$ & 8 \\
+                    & post-burn-in matrices per chain      & 4 \\
+                    & ensemble draws $K$            & 20 \\
+    \hline
+  \end{tabular}
+  \caption{Hyperparameters for each imputation method. Mean and Median have no free parameters. All RF-based methods share identical forest settings ($B = 30$, $d_{\max} = 10$). The EM convergence budget (\texttt{max\_iter}) is matched between MissForest and MICE. All three stochastic methods produce ensembles of $K = 20$ draws per experimental cell. For MICE and SWRF-Impute, the $K = 20$ draws are pooled from $M = 5$ independent chains.}
+  \label{tab:hp-summary}
+\end{table}
+
+\subsection{Metrics}
+\label{subsec:metrics}
+% Source: L351--377 (abridged); eigenvalue definition L211--215; stochastic-method
+% evaluation L572--578. "Four metrics" (L353) corrected to three. Significance -> App C.
+At each mechanism-fraction combination, each method is scored on three metrics: root-mean-square error (RMSE), eigenvalue-spectrum distance (EigL2) and interquartile-range coverage (IQR coverage).
+
+MICE, kNN$\times$KDE and SWRF-Impute ar stochastic, so they return an ensemble of $K = 20$ completed matrices. Following Rubin's rules (\autoref{subsec:swrf-rubin}), each quantity of interest is computed on every completed matrix and then averaged. 
+
+For RMSE, the quantity of interest is the imputed value itself. Each of the $K$ matrices are mean pooled into a single matrix, and RMSE is computed by comparing the pooled matrix to the ground truth on the masked cells only. For EigL2, the quantity of interest is the eigenvalue spectrum. The spectrum is computed on each completed matrix and the $K$ spectra are averaged. EigL2 is computed by comparing the pooled spectrum to the ground truth spectrum.
+
+The deterministic methods (Mean, Median, KNN and MissForest) return a single imputed matrix by default, so no pooling is required for RMSE or EigL2. IQR coverage uses the full ensemble for stochastic methods, and is not defined for deterministic methods.
+
+All metrics are computed on column-standardized matrices, so that features with different units are comparable. The standardization uses the mean and standard deviation of the full population.
+
+\subsubsection{RMSE}
+RMSE measures the distance of measured on the masked cells only. $\mathbf{M}_{ij} = 1$ if the cell was missing and $0$ otherwise:
+\begin{equation}
+  \text{RMSE}_{\text{masked}} = \sqrt{\frac{1}{\sum_{i,j} \mathbf{M}_{ij}} \sum_{i,j} \mathbf{M}_{ij} \bigl(\tilde{\mathbf{X}}_{\text{orig},ij} - \tilde{\mathbf{X}}_{\text{imp},ij}\bigr)^2}.
+\end{equation}
+The tilde denotes that the matrices are column-standardized.
+
+\subsubsection{EigL2}
+Let $\boldsymbol{\lambda}$ be the eigenvalues of the correlation matrix $\mathbf{C} = \mathbf{X}^{\mathsf{T}}\mathbf{X}/(N-1)$ of the column-standardized matrix. EigL2 is the log-$L^2$ distance between the eigenvalues of the true and imputed matrices:
+\begin{equation}
+  d_{\text{eig}} = \sqrt{\sum_{j=1}^{P} \bigl(\log(\lambda_{\text{true},j} + \epsilon) - \log(\lambda_{\text{imp},j} + \epsilon)\bigr)^2}, \qquad \epsilon = 10^{-8}.
+\end{equation}
+The log scale emphasizes relative differences, so the small trailing eigenvalues weigh as much as the leading ones. Under RSHM, $\boldsymbol{\lambda}_{\text{true}}$ comes from the full population, not just the surviving rows (\autoref{subsec:rshm-evaluation}).
+
+\paragraph{IQR coverage.} Calibration is measured as the fraction of masked ground-truth values that fall inside the cell-wise interquartile range of the ensemble $\{\mathbf{X}_{\text{imp}}^{(k)}\}_{k=1}^{K}$:
+\begin{equation}
+  C_{\text{IQR}} = \frac{1}{\sum_{i,j} \mathbf{M}_{ij}} \sum_{i,j} \mathbf{M}_{ij} \cdot \mathbf{1}\bigl[Q_{25}(i,j) \leq \mathbf{X}_{\text{orig},ij} \leq Q_{75}(i,j)\bigr].
+\end{equation}
+A well-calibrated imputer gives $C_{\text{IQR}} \approx 0.5$ \citep{gneitingStrictlyProperScoring2007}. Lower values indicate over-confident draws, and higher values under-confident ones.
+
+\subsubsection{Significance testing}
+Every method sees the same 30 masks at each mechanism-fraction combination. Thus, the winner is compared with the runner-up using a paired $t$-test with Holm--Bonferroni correction across the 24 combinations of each metric, at $\alpha = 0.05$ (\autoref{app:stats}). For IQR coverage, the compared score is $|C_{\mathrm{IQR}} - 0.5|$. The results are given in \autoref{subsec:results-significance}.
+
+% ============================================================
+\section{Results}
+\label{sec:results}
+In every figure, each point is the mean over the 30 mask realizations and the error bar is their standard deviation. The per-realization scores for every method, mechanism and missingness fraction are released with the code.
+
+\subsection{RMSE on Masked Entries}
+\label{subsec:results-rmse}
+
+\autoref{fig:results-rmse} shows the RMSE on masked cells. The methods cluster into 3 groups.
+
+Mean and Median make up the first group and, as expected, have the highest RMSE under every mechanism, between 0.88 and 1.32, and change little with $p_{\mathrm{miss}}$. Their RMSE gets slightly better with $p_{\mathrm{miss}}$ under MAR and MNAR.
+
+The second group consists of KNN and kNN$\times$KDE. Their RMSE is close to the best performing group at low $p_{\mathrm{miss}}$, but it rises sharply and reaches or exceeds the RMSE of Mean and Median at $p_{\mathrm{miss}} = 0.6$.
+
+MissForest, MICE and SWRF-Impute have the lowest RMSE throughout. Under MNAR and RSHM, SWRF-Impute has the lowest mean RMSE at every $p_{\mathrm{miss}}$. Under MCAR, MissForest is lowest at $p_{\mathrm{miss}} \le 0.2$ and SWRF-Impute at $p_{\mathrm{miss}} \ge 0.3$. Under MAR, MissForest is lowest at $p_{\mathrm{miss}} = 0.1$, SWRF-Impute at $p_{\mathrm{miss}} = 0.2$ and $0.3$, and MICE at $p_{\mathrm{miss}} \ge 0.4$. The RMSE of MissForest rises faster than that of MICE and SWRF-Impute above $p_{\mathrm{miss}} = 0.3$ under every mechanism. All methods have lower RMSE under RSHM than under the other mechanisms.
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=\textwidth]{figures/validation_rmse.png}
+  \caption{RMSE on masked cells, in standardized units, against the fraction of missing cells. Points are the mean over 30 mask realizations, and error bars the standard deviation. Under RSHM, RMSE is computed on the surviving rows.}
+  \label{fig:results-rmse}
+\end{figure*}
+
+\input{tables/significance_rmse}
+
+\subsection{Eigenvalue Spectrum Distance}
+\label{subsec:results-eigl2}
+\autoref{fig:results-eigl2} shows EigL2. Under MCAR, MAR and MNAR, EigL2 generally grows with $p_{\mathrm{miss}}$. Again, the methods cluster, more weakly, into the same three groups.
+
+Mean and Median have the highest EigL2 by far, reaching 2.7 to 3.2 at $p_{\mathrm{miss}} = 0.6$. KNN and kNN$\times$KDE rise steeply above $p_{\mathrm{miss}} = 0.3$. MissForest lies above the two lowest methods, MICE and SWRF-Impute.
+
+MICE and SWRF-Impute have similar EigL2 up to $p_{\mathrm{miss}} = 0.5$. SWRF-Impute has the lowest mean EigL2 at $p_{\mathrm{miss}} \le 0.4$ under MCAR, MAR and MNAR, and MICE has the lowest at $p_{\mathrm{miss}} \ge 0.5$. At $p_{\mathrm{miss}} = 0.6$ the EigL2 of SWRF-Impute exceeds that of MICE, by 0.22 under MCAR, 0.04 under MAR and 0.42 under MNAR.
+
+Under RSHM, every method starts between 0.78 and 1.10 at $p_{\mathrm{miss}} = 0.1$. Mean and Median are actually the lowest at $p_{\mathrm{miss}} = 0.1$ and then rise steeply with $p_{\mathrm{miss}}$. MissForest stays consistent between 1.10 and 1.29. From $p_{\mathrm{miss}} = 0.2$ onward, the EigL2 of MICE and SWRF-Impute falls as $p_{\mathrm{miss}}$ increases, reaching 0.59 and 0.49, respectively, at $p_{\mathrm{miss}} = 0.6$. kNN$\times$KDE is lowest at $p_{\mathrm{miss}} = 0.2$ to $0.5$ and rises again at $0.6$. SWRF-Impute is lowest at $p_{\mathrm{miss}} = 0.6$.
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=\textwidth]{figures/validation_eig_l2.png}
+  \caption{EigL2, the log-$L^2$ distance between the eigenvalue spectrum of the full population and the pooled spectrum of the imputations, against the fraction of missing cells. Points are the mean over 30 mask realizations, and error bars the standard deviation. Under RSHM, the deleted rows are not imputed (\autoref{subsec:rshm-evaluation}).}
+  \label{fig:results-eigl2}
+\end{figure*}
+
+\input{tables/significance_eig_l2}
+
+\subsection{IQR Coverage}
+\label{subsec:results-coverage}
+\autoref{fig:results-coverage} shows IQR coverage for the three stochastic methods. Under MCAR and MAR, the coverage of MICE stays between 0.53 and 0.56, above the ideal 0.5. The coverage of SWRF-Impute stays between 0.42 and 0.47, below it. Under MNAR, both decline with $p_{\mathrm{miss}}$, MICE from 0.48 to 0.40 and SWRF-Impute from 0.44 to 0.32. Under RSHM, MICE stays near 0.48, and SWRF-Impute stays between 0.50 and 0.54.
+
+The coverage of kNN$\times$KDE is above 0.5 at $p_{\mathrm{miss}} = 0.1$ under every mechanism, then falls steeply, reaching 0.15 to 0.36 at $p_{\mathrm{miss}} = 0.6$. Its spread across realizations is also the largest of the three methods under MAR.
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=\textwidth]{figures/validation_iqr_coverage.png}
+  \caption{IQR coverage, the fraction of masked true values inside the cell-wise interquartile range of the $K = 20$ imputations, against the fraction of missing cells. Only the stochastic methods are shown. The dashed line marks ideal coverage (0.5). Points are the mean over 30 mask realizations, and error bars the standard deviation. Under RSHM, coverage is computed on the surviving rows.}
+  \label{fig:results-coverage}
+\end{figure*}
+
+\input{tables/significance_iqr_coverage}
+
+\subsection{Statistical Significance}
+\label{subsec:results-significance}
+
+\autoref{tab:significance-rmse}, \autoref{tab:significance-eig-l2} and \autoref{tab:significance-iqr-coverage} give the winning method in every mechanism--fraction cell, and whether its win over the runner-up is significant (\autoref{subsec:metrics}).
+
+SWRF-Impute wins 18 of the 24 RMSE cells, 13 of them significantly. It wins every MNAR and RSHM cell, significantly in all MNAR cells and in RSHM at $p_{\mathrm{miss}} \ge 0.3$. MissForest wins at the lowest fractions under MCAR and MAR. MICE wins MAR at $p_{\mathrm{miss}} \ge 0.4$, none significantly.
+
+On EigL2, SWRF-Impute wins MCAR, MAR and MNAR at $p_{\mathrm{miss}} \le 0.4$, and MICE wins them at $p_{\mathrm{miss}} \ge 0.5$. Few of these wins are significant: SWRF-Impute under MAR at $p_{\mathrm{miss}} = 0.2$ and $0.4$, and MICE under MCAR and MNAR at $p_{\mathrm{miss}} = 0.6$. Under RSHM, Mean wins at $p_{\mathrm{miss}} = 0.1$, kNN$\times$KDE at $0.2$ to $0.5$ and SWRF-Impute at $0.6$.
+
+On IQR coverage, MICE wins 15 of the 24 cells, 7 of them significantly, all at $p_{\mathrm{miss}} \ge 0.4$ or under MNAR. kNN$\times$KDE wins five cells at low and intermediate fractions, one significantly. SWRF-Impute wins four cells, at low fractions under MCAR and at $p_{\mathrm{miss}} = 0.6$ under RSHM, none significantly.
+
+% ============================================================
+\section{Discussion}
+\label{sec:discussion}
+% Drafted 2026-10-04 from the agreed plan. Causal claims are "consistent with", never
+% "caused by". Coverage below 0.5 = intervals too narrow = overconfident.
+
+\subsection{Accuracy}
+\label{subsec:discussion-accuracy}
+SWRF-Impute is the most accurate method in the benchmark. It wins 18 of the 24 RMSE cells, 13 of them significantly (\autoref{tab:significance-rmse}). Its advantage is largest under MNAR and RSHM, where it wins every cell. In both mechanisms, whether a value is missing depends on the extremity of the value itself, so the missing values are concentrated in the tails.
+
+This pattern is consistent with the design rationale of \autoref{subsec:swrf-rationale}. SWRF-Impute initializes the missing values using physical bounds, so all values, including the tails, are included. MICE and MissForest initialize with the column mean and do not cover the full range of plausible values. SWRF also benefits from pooling 20 draws over many plausible completions, which lowers RMSE by itself. However, this advantage is inherent to stochastic methods and is present for MICE and kNN$\times$KDE as well.
+
+Therefore on MNAR and RSHM, SWRF has a consistent, statistically significant advantage over other methods on accuracy, most likely due to its physical bounds. However, he benchmark does not provide enough evidence to isolate the effect of the bounds from the other design choices that distinguish SWRF.
+
+The advantage is smaller when missingness is ignorable. SWRF still wins at high MCAR missingness, but MissForest wins at the lowest fractions under MCAR, significantly at $p_{\mathrm{miss}} = 0.1$. For MAR, the wins are split between SWRF, MICE, and MissForest, and only MissForest's win at $p_{\mathrm{miss}} = 0.1$ is significant. The advantage of SWRF is therefore most pronounced when missingness is non-ignorable.
+
+\subsection{Covariance Structure}
+\label{subsec:discussion-covariance}
+Under MCAR, MAR and MNAR, SWRF-Impute and MICE preserve the eigenvalue spectrum about equally well up to $p_{\mathrm{miss}} = 0.4$. SWRF-Impute has the lower mean EigL2 in all 12 of these cells, but is significantly better only under MAR at $p_{\mathrm{miss}} = 0.2$ and $0.4$ (\autoref{tab:significance-eig-l2}). From $p_{\mathrm{miss}} = 0.5$ MICE leads, significantly at $p_{\mathrm{miss}} = 0.6$ under MCAR and MNAR. MissForest, the deterministic method closest to SWRF-Impute, is worse than both at $p_{\mathrm{miss}} \ge 0.3$.
+
+Under RSHM, EigL2 measures the distance to the population before any stars were deleted, so it combines the effect of row deletion with that of imputation (\autoref{subsec:rshm-evaluation}). An ideal method for RSHM would be able to recover the covariance structure of the full population, even though it never sees the deleted rows.
+
+Two effects act on the RSHM spectrum in opposite directions (\autoref{app:rshm-diagnostic}). Deleting the least detectable stars shrinks the smallest eigenvalues of the surviving catalog by a roughly fixed amount at every $p_{\mathrm{miss}}$. Imputation that weakens correlations does the reverse, lowering the largest eigenvalues and raising the smallest (\autoref{subsec:related_work}). As $p_{\mathrm{miss}}$ grows, a method's flattening first offsets the deletion shift and then overshoots it, so its EigL2 falls to a minimum and rises again. Methods that flatten strongly reach this minimum early. Mean reaches it at $p_{\mathrm{miss}} = 0.1$, and KNN and kNN$\times$KDE between $0.4$ and $0.5$. MICE and SWRF-Impute flatten mildly and are still approaching it at $p_{\mathrm{miss}} = 0.6$. MissForest, whose deterministic predictions strengthen correlations, never offsets the shift.
+
+The RSHM EigL2 ranking therefore reflects how strongly each method flattens the spectrum, not how well it imputes or how much of the deleted structure it recovers. The wins of Mean and kNN$\times$KDE at low and intermediate $p_{\mathrm{miss}}$, and of SWRF-Impute at $p_{\mathrm{miss}} = 0.6$, are not evidence that any method recovers the deleted stars.
+
+MICE and SWRF-Impute have similar RSHM curves, and the diagnostic shows that they flatten the spectrum at almost the same rate (\autoref{fig:rshm-flattening}a). Both are still approaching their minimum at $p_{\mathrm{miss}} = 0.6$, where SWRF-Impute has significantly lower EigL2 than MICE (\autoref{tab:significance-eig-l2}).
+
+This is, however, still a useful measure. EigL2 against the population measures how close the spectrum of the imputed catalog lies to that of the population, which is the quantity a population-level PCA depends on. Different flattening strengths seem to be appropriate at different missingness fractions. If the shift caused by selection can be estimated for a given catalog, for example from a model of the survey's selection function, the hyperparameters of an imputer could be tuned so that its flattening offsets that shift at the catalog's missingness fraction. For SWRF-Impute, the draw width $\beta$ is the natural candidate. This is left to future work.
+
+\subsection{Calibration}
+\label{subsec:discussion-calibration}
+At low missingness, SWRF-Impute and MICE are miscalibrated by similar amounts in opposite directions. Under MCAR and MAR, the coverage of SWRF-Impute lies between 0.42 and 0.47, so its intervals are slightly too narrow. The coverage of MICE lies between 0.53 and 0.56, so its intervals are slightly too wide. Neither is significantly closer to 0.5 at $p_{\mathrm{miss}} \le 0.4$ (\autoref{tab:significance-iqr-coverage}).
+
+MICE degrades more slowly as missingness grows. It is significantly better calibrated under MAR at $p_{\mathrm{miss}} \ge 0.5$ and under MNAR at $p_{\mathrm{miss}} \ge 0.3$. Under MNAR both methods become overconfident, SWRF-Impute faster, falling from 0.44 to 0.32 against 0.48 to 0.40 for MICE.
+
+RSHM is the exception. The coverage of SWRF-Impute lies between 0.50 and 0.54, slightly wide, while that of MICE stays near 0.48, slightly narrow. The two are similarly close to 0.5, MICE is significantly closer only at $p_{\mathrm{miss}} = 0.4$, and SWRF-Impute is closest at $p_{\mathrm{miss}} = 0.6$. kNN$\times$KDE is well calibrated at low missingness, but its coverage collapses as missingness rises, to between 0.15 and 0.36 at $p_{\mathrm{miss}} = 0.6$.
+
+\subsection{SWRF-Impute against the Alternatives}
+\label{subsec:discussion-comparison}
+MissForest is the direct predecessor of SWRF-Impute. SWRF-Impute is more accurate at $p_{\mathrm{miss}} \ge 0.3$ under every mechanism, has lower EigL2 in every cell, and adds uncertainty quantification, which MissForest lacks. SWRF-Impute differs from MissForest in four ways: bounded initialization and truncation, stochastic draws, row weighting and multi-chain pooling. This benchmark measures their combined effect.
+
+MICE is the strongest general-purpose baseline. SWRF-Impute is more accurate, matches it on the eigenvalue spectrum up to moderate missingness, but is slightly less calibrated at high missingness under the generic mechanisms.
+
+kNN$\times$KDE is the other ensemble method. SWRF-Impute is more accurate in every cell, and has lower EigL2 under MCAR, MAR and MNAR. kNN$\times$KDE is competitive only on coverage at low missingness.
+
+\subsection{When to Use SWRF-Impute versus MICE}
+\label{subsec:discussion-guidance}
+For stellarhost catalogs, SWRF-Impute is the recommended imputer. It is the most accurate method under both MNAR and RSHM. It matches MICE on the eigenvalue spectrum up to moderate missingness, and it is well calibrated under RSHM, the mechanism built to resemble the real catalog.
+
+We expect this advantage to carry over to other physical datasets whose missingness is MNAR-like and whose physical bounds are known. SWRF's accuracy advantage already holds under two differently constructed value-dependent mechanisms. The advantage also follows from design features that are not specific to stellar hosts: bounded initialization covers the tails where such missingness hides values, and the bounds come from physics rather than from the observed data.
+
+MICE remains preferable for datasets with generic missingness and when calibrated uncertainty matters at high missingness. Under generic MNAR it is significantly better calibrated at $p_{\mathrm{miss}} \ge 0.3$, and under MCAR and MNAR it preserves the eigenvalue spectrum significantly better at $p_{\mathrm{miss}} = 0.6$.
+
+\subsection{Limitations and Future Work}
+\label{subsec:discussion-limitations}
+The benchmark tests SWRF-Impute as a whole. An ablation that removes bounded initialization, stochastic draws, row weighting and chain pooling in turn would show which components drive its accuracy. The most direct test of the design rationale (\autoref{subsec:swrf-rationale}) is SWRF-Impute with mean-fill initialization under MNAR and RSHM. The ablation would also measure how much of the advantage depends on the physical bounds, which here lie close to the data for only some features.
+
+All experiments use one synthetic population of 500 stars, and $\alpha$ and $\beta$ are fixed at 1 rather than tuned. RSHM is one model of physically driven missingness, not a general one. Under RSHM, EigL2 cannot separate row deletion from imputation. The surface gravity of the synthetic stars comes from the \textit{Gaia} MSC module, which fits every source as an unresolved binary.
+
+The expectation that SWRF-Impute generalizes to other physical datasets is the main question for future work. It would be tested by benchmarking SWRF-Impute on physical datasets from other domains, with their own selection-driven missingness and physical bounds. If the advantage holds and the ablation attributes it to the bounds, imputers for physical data should incorporate physical bounds. Future work will also test tuning the flattening of SWRF-Impute to offset an estimated selection shift (\autoref{subsec:discussion-covariance}).
+
+% ============================================================
+\section{Conclusion}
+\label{sec:conclusion}
+Missingness in stellarhost catalogs is driven by selection: the stars that are hard to detect are also the ones whose parameters go unmeasured. Most general-purpose imputers do not leverage the physical bounds of such data, and imputation generally flattens its eigenvalue spectrum. We introduced SWRF-Impute, a general-purpose iterative random-forest imputer that takes physical bounds as an input. It initializes missing values within their bounds, truncates its stochastic draws to them, down-weights heavily imputed rows, and pools independent chains into a Rubin-poolable ensemble. We also introduced RSHM, a hyperparameter-free mask generator that reproduces the selection-driven missingness of the \textit{STELLARHOSTS} catalog.
+
+On a synthetic stellarhost population built from \textit{Gaia} DR3 stars, SWRF-Impute was benchmarked against six methods under four missingness mechanisms. It is the most accurate method, winning 18 of 24 RMSE cells and every cell under MNAR and RSHM. It matches MICE on the eigenvalue spectrum up to moderate missingness, and it is well calibrated under RSHM. MICE remains better calibrated at high missingness under generic mechanisms.
+
+SWRF-Impute is therefore the recommended imputer for stellarhost catalogs, and we expect it to carry over to other physical datasets with value-dependent missingness and known bounds. Testing that expectation on other domains, and an ablation that separates the contributions of its components, are the next steps.
+
+% ============================================================
+\bibliography{ref}
+
+\appendix
+
+\section{STELLARHOSTS Catalog Cleaning}
+\label{app:cleaning}
+% Source: preprint L139--150; facts from src/data_prep/clean_stellarhosts.py.
+The raw \textit{STELLARHOSTS} table has 47,048 rows for 5,008 host stars, one row per published reference. It is reduced to one row per host as follows.
+
+\begin{enumerate}
+  \item The publication year of each row is the latest four-digit year (1800--2099) in its reference name, \verb|st_refname|. 28,480 rows have no extractable year.
+  \item For each host, the rows from the most recent publication year are kept. If no row of a host has a year, which is the case for 317 hosts, all of its rows are kept.
+  \item Among the kept rows, the one with the most non-missing values among \verb|st_teff|, \verb|st_rad|, \verb|st_mass|, \verb|st_met|, \verb|st_lum|, \verb|st_logg|, \verb|st_age|, \verb|st_dens|, \verb|st_vsin|, \verb|st_rotp| and \verb|st_radv| is selected. Remaining ties go to the first row, so the procedure is deterministic.
+  \item The metallicity \verb|st_met| is reported on the scale given in \verb|st_metratio|. It is split into four columns, \verb|st_met_FeH|, \verb|st_met_MH|, \verb|st_met_NH| and \verb|st_met_mH|, one per scale.
+  \item Non-numeric columns are dropped.
+\end{enumerate}
+
+The cleaned catalog has 5,008 rows and 16 numerical parameters. Its missingness is given in \autoref{tab:nan_distribution}.
+
+\section{Physical Bounds}
+\label{app:bounds}
+% Source: appendix_tables.tex L9--42, restricted to the nine features of the synthetic population.
+% Missing refs: Kumar 1963, Chabrier & Baraffe 1997, Planck 2020.
+SWRF-Impute uses the bounds $(l_p, u_p)$ of \autoref{tab:bounds} for initialization (\autoref{subsec:swrf-init}) and as truncation limits for its draws (\autoref{subsec:swrf-stochastic}). The bounds come from stellar physics and cosmology, not from the observed data. Under MNAR missingness the observed range is itself biased, so bounds taken from it would exclude exactly the values that are missing.
+
+The planet and star counts are at least 1 by definition. The lower bound on mass follows from the hydrogen-burning limit \citep{kumarStructureStarsVery1963,chabrierStructureEvolutionLowmass1997}, and the lower bounds on temperature, radius and luminosity follow from models of stars at that limit \citep{chabrierStructureEvolutionLowmass1997}. Surface gravity is bounded above by that of the minimum-mass star in these models, $\log_{10}\left(g_\odot \cdot 0.072 / 0.085^2\right) = 5.44$ for a mass of $0.072\,M_\odot$ and radius of $0.085\,R_\odot$, and is unbounded below. Age is bounded by zero and by the age of the Universe, 13.787\,Gyr \citep{planckcollaborationPlanck2018Results2020a}. Metallicity has no physical limit on either side.
+
+\begin{table}
+  \centering
+  \begin{tabular}{llrr}
+    \hline
+    \textbf{Feature} & \textbf{Unit} & $l_p$ & $u_p$ \\
+    \hline
+    \verb|sy_pnum|    & count                     & 1      & --- \\
+    \verb|sy_snum|    & count                     & 1      & --- \\
+    \verb|st_teff|    & K                         & 2000   & --- \\
+    \verb|st_rad|     & $R_\odot$                 & 0.08   & --- \\
+    \verb|st_mass|    & $M_\odot$                 & 0.08   & --- \\
+    \verb|st_met_FeH| & dex                       & ---    & --- \\
+    \verb|st_lum|     & $\log_{10}(L/L_\odot)$    & $-4$   & --- \\
+    \verb|st_logg|    & $\log_{10}$(cm\,s$^{-2}$) & ---    & 5.44 \\
+    \verb|st_age|     & Gyr                       & 0      & 13.787 \\
+    \hline
+  \end{tabular}
+  \caption{Physical bounds used by SWRF-Impute. A dash means the feature is unbounded on that side.}
+  \label{tab:bounds}
+\end{table}
+
+\section{Reproducibility and Hardware}
+\label{app:reproducibility}
+The synthetic population uses seed \verb|42| and is fixed across all mechanisms. All validation-time randomness derives from a \texttt{numpy.random.SeedSequence} initialized with seed \verb|10025734|, spawned into two child streams: a mask stream (deterministic per outer repetition and $p_{\mathrm{miss}}$) and a method stream (supplies each imputer's \texttt{default\_rng}). All experiments are implemented in Python~3.13 using NumPy, SciPy, scikit-learn and statsmodels, with exact versions pinned in the released code. The released code also contains the per-realization scores of every experiment and the scripts that produce each figure and table of this paper.
+
+All experiments were run on a quad-core Intel Core i5-8257U processor at 1.4\,GHz (eight threads), and 8\,GB of memory. The full benchmark of \autoref{sec:validation} took 6.7\,h of wall time: 1.8\,h for MCAR, 1.6\,h for MAR, 1.8\,h for MNAR and 1.4\,h for RSHM. MICE and the SWRF-Impute forests account for most of it. The diagnostic of \autoref{app:rshm-diagnostic} takes a few minutes.
+
+\section{Statistical Significance Testing}
+\label{app:stats}
+Let $A$ be the winning method in a mechanism--fraction cell and $B$ the runner-up. Let $s_{A,r}$ and $s_{B,r}$ denote their scores on realization $r = 1, \dots, R$, with $R = 30$. Lower scores are better. For IQR coverage the score is $|C_{\mathrm{IQR}} - 0.5|$.
+
+Both methods impute the same masked matrix in each realization, so the scores are paired. The test uses the per-realization differences
+\begin{equation}
+  d_r = s_{A,r} - s_{B,r},
+\end{equation}
+with mean $\bar{d}$ and sample standard deviation $s_d$. The paired $t$ statistic is
+\begin{equation}
+  t = \frac{\bar{d}}{s_d / \sqrt{R}},
+\end{equation}
+and its two-sided $p$-value follows from a $t$ distribution with $R - 1$ degrees of freedom. Pairing removes the variation between masks, which is shared by both methods, so only the consistency of the difference matters.
+
+Each metric gives $m = 24$ tests, one per cell. The $p$-values are sorted in ascending order, $p_{(1)} \leq \dots \leq p_{(m)}$, and Holm--Bonferroni adjusted as
+\begin{equation}
+  \tilde{p}_{(k)} = \max_{j \leq k} \min\left(1, (m - j + 1)\, p_{(j)}\right).
+\end{equation}
+A win is significant if $\tilde{p} < 0.05$. This bounds the probability of any false win among the 24 cells of a metric at 5\%.
+
+Since $A$ has the lower mean score, $t$ is negative. A larger $|t|$ means the winner is more consistently better across realizations. A significant win means the difference is unlikely to come from mask-to-mask variation. A non-significant win means the two methods cannot be distinguished at this sample size, not that they are equal.
+
+\section{RSHM Eigenvalue Diagnostic}
+\label{app:rshm-diagnostic}
+This appendix explains the RSHM EigL2 results of \autoref{subsec:results-eigl2}. It is a diagnostic. It uses a single mask realization per missingness fraction, rather than the 30 of the benchmark, and has no significance testing.
+
+\subsection{Decomposition}
+For each fraction $p_{\mathrm{miss}} = 0.1, \dots, 0.6$, one RSHM mask is drawn and imputed by all seven methods with the settings of \autoref{subsec:methods-compared}. Let $\boldsymbol{\ell}_{\mathrm{pop}}$ be the log eigenvalue spectrum of the full population $\mathbf{X}$, $\boldsymbol{\ell}_{R}$ that of the true values of the surviving rows $\mathbf{X}_{R}$, and $\boldsymbol{\ell}_{\mathrm{imp}}$ the log of the pooled spectrum of a method's imputations (\autoref{subsec:metrics}). The difference between the imputed and population spectra splits into two shifts:
+\begin{equation}
+  \boldsymbol{\ell}_{\mathrm{imp}} - \boldsymbol{\ell}_{\mathrm{pop}} = \underbrace{\left(\boldsymbol{\ell}_{R} - \boldsymbol{\ell}_{\mathrm{pop}}\right)}_{\mathbf{g}} + \underbrace{\left(\boldsymbol{\ell}_{\mathrm{imp}} - \boldsymbol{\ell}_{R}\right)}_{\mathbf{s}}.
+\end{equation}
+The deletion shift $\mathbf{g}$ is caused by row deletion alone and is the same for every method. It is the EigL2 of a perfect imputation of $\mathbf{X}_{R}$. The imputation shift $\mathbf{s}$ is caused by the method.
+
+The correction
+\begin{equation}
+  c = \frac{\mathbf{s} \cdot (-\mathbf{g})}{|\mathbf{g}|}
+\end{equation}
+is the component of $\mathbf{s}$ that points back toward the population spectrum. A positive $c$ offsets part of the deletion shift. $c = |\mathbf{g}|$ offsets it exactly along its direction, and $c > |\mathbf{g}|$ overshoots. A negative $c$ moves the spectrum further from the population.
+
+\subsection{Results}
+\autoref{fig:rshm-flattening}b shows the two shifts at $p_{\mathrm{miss}} = 0.3$. Row deletion shrinks the three smallest eigenvalues by 0.56 to 0.72 in log units and leaves the others nearly unchanged. Mean imputation shifts the spectrum in the opposite pattern: it lowers the largest eigenvalue and raises the smallest ones. This is the flattening caused by weakened correlations. MICE and SWRF-Impute shift the spectrum in the same pattern but far less, and MissForest shifts it slightly the other way.
+
+\autoref{fig:rshm-flattening}a shows the correction against $p_{\mathrm{miss}}$. The deletion shift $|\mathbf{g}|$ stays near 1.1 at every fraction. The correction of each flattening method grows with $p_{\mathrm{miss}}$, at a rate set by how strongly it flattens. Mean and Median reach $|\mathbf{g}|$ at $p_{\mathrm{miss}} \approx 0.1$, KNN and kNN$\times$KDE between $0.4$ and $0.5$, and MICE and SWRF-Impute remain below it at $0.6$. The correction of MissForest is near zero or negative at every fraction. These crossings match the minima of the RSHM EigL2 curves in \autoref{fig:results-eigl2}.
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=0.95\textwidth]{figures/rshm_flattening.png}
+  \caption{RSHM eigenvalue diagnostic, from one mask realization per fraction. (a) Correction $c$, the component of each method's imputation shift that points back toward the population spectrum, against the fraction of missing cells. The dashed line is the size of the deletion shift $|\mathbf{g}|$. A method offsets the deletion shift where its curve meets the line, and overshoots above it. (b) Per-eigenvalue deletion shift $\mathbf{g}$ and imputation shift $\mathbf{s}$ at $p_{\mathrm{miss}} = 0.3$.}
+  \label{fig:rshm-flattening}
+\end{figure*}
+
+
+\end{document}

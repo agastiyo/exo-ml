@@ -1,0 +1,934 @@
+% ============================================================
+% APPENDIX — Full Validation Tables
+% Grouped by metric. Auto-generated from frozen n=30 run (2026-05-26).
+% DO NOT EDIT NUMBERS BY HAND.
+% ============================================================
+
+\appendix
+
+\section{Physical Bounds for SWRF-Impute}
+\label{app:bounds}
+
+Physical bounds $(l_p,\, u_p)$ are optionally registered per feature and enforced by SWRF-Impute as truncation limits on the per-feature truncated-normal draws at each Gibbs iteration and as the support for uniform initialization draws (\autoref{sec:swrf}). All bounds are derived from fundamental stellar physics or cosmology, not from the observed data range; deriving them from data would defeat their purpose under MNAR, where the observed range is itself biased by survey selection.
+
+The hydrogen burning limit (HBL) sets the lower bounds on \texttt{st\_teff} ($2000\,\mathrm{K}$), \texttt{st\_rad} ($0.08\,R_\odot$), \texttt{st\_mass} ($0.08\,M_\odot$), and \texttt{st\_lum} ($\log_{10}(L/L_\odot) = -4$) \textbf{[Ref: Kumar 1963; Chabrier \& Baraffe 1997]}. Surface gravity is bounded above only: the HBL ceiling is $\log_{10}(g_{\rm HBL}) = \log_{10}(g_\odot \cdot M_{\rm HBL}/R_{\rm HBL}^2) = 5.44$ \textbf{[Ref: Kumar 1963; Chabrier \& Baraffe 1997]}; no lower bound is imposed, since giant and supergiant hosts can have $\log_{10}(g)$ well below zero. Stellar age is bounded above by the age of the Universe, $13.787\,\mathrm{Gyr}$ \textbf{[Ref: Planck Collaboration 2020, A\&A 641 A6]}. Count features (\texttt{sy\_pnum}, \texttt{sy\_snum}) are bounded below by 1 by definition. All metallicity columns are left unbounded; metal abundance ratios have no physical hard limit on either side. Density (\texttt{st\_dens}), projected rotational velocity (\texttt{st\_vsin}), and rotation period (\texttt{st\_rotp}) are bounded below by zero as non-negative quantities. Radial velocity (\texttt{st\_radv}) is left unbounded.
+
+\begin{table}[h!]
+  \centering
+  \begin{tabular}{llrrl}
+    \hline
+    \textbf{Feature} & \textbf{Unit} & $l_p$ & $u_p$ & \textbf{Basis} \\
+    \hline
+    \verb|sy_pnum|    & count                     & 1      & ---    & Definitional: $\geq$1 confirmed planet \\
+    \verb|sy_snum|    & count                     & 1      & ---    & Definitional: $\geq$1 star in system \\
+    \verb|st_teff|    & K                         & 2000   & ---    & Hydrogen burning limit min.\ $T_{\rm eff}$ \textbf{[Ref: Kumar 1963; Chabrier \& Baraffe 1997]} \\
+    \verb|st_rad|     & $R_\odot$                 & 0.08   & ---    & Hydrogen burning limit min.\ radius \textbf{[Ref: Kumar 1963; Chabrier \& Baraffe 1997]} \\
+    \verb|st_mass|    & $M_\odot$                 & 0.08   & ---    & Hydrogen burning limit min.\ mass \textbf{[Ref: Kumar 1963; Chabrier \& Baraffe 1997]} \\
+    \verb|st_met_FeH| & dex                       & ---    & ---    & No physical hard limit \\
+    \verb|st_met_MH|  & dex                       & ---    & ---    & No physical hard limit \\
+    \verb|st_met_NH|  & dex                       & ---    & ---    & No physical hard limit \\
+    \verb|st_met_mH|  & dex                       & ---    & ---    & No physical hard limit \\
+    \verb|st_lum|     & $\log_{10}(L_\odot)$      & $-4$   & ---    & HBL min.\ luminosity ${\sim}10^{-4}\,L_\odot$ \textbf{[Ref: Kumar 1963; Chabrier \& Baraffe 1997]} \\
+    \verb|st_logg|    & $\log_{10}$(cm\,s$^{-2}$) & ---    & 5.44   & HBL ceiling: $\log_{10}(g_\odot \cdot M_{\rm HBL}/R_{\rm HBL}^2) = 5.44$ \textbf{[Ref: Kumar 1963; Chabrier \& Baraffe 1997]} \\
+    \verb|st_age|     & Gyr                       & 0      & 13.787 & Age of the Universe \textbf{[Ref: Planck Collaboration 2020, A\&A 641 A6]} \\
+    \verb|st_dens|    & g\,cm$^{-3}$              & 0      & ---    & Definitional: density is non-negative \\
+    \verb|st_vsin|    & km\,s$^{-1}$              & 0      & ---    & Definitional: projected rotational velocity is non-negative \\
+    \verb|st_rotp|    & d                         & 0      & ---    & Definitional: period is positive \\
+    \verb|st_radv|    & km\,s$^{-1}$              & ---    & ---    & No physical hard limit \\
+    \hline
+  \end{tabular}
+  \caption{Physical bounds $(l_p,\, u_p)$ applied to SWRF-Impute for all STELLARHOSTS features. Dashes indicate no constraint on that side.}
+  \label{tab:bounds}
+\end{table}
+
+\section*{Appendix: Validation Tables}
+\label{app:tables}
+
+Tables~\ref{tab:rmse_mcar}--\ref{tab:coverage_mnar} report the full
+benchmark results across all three metrics, four missingness mechanisms, and
+six fractions $p \in \{0.1,0.2,0.3,0.4,0.5,0.6\}$.
+Each cell reports mean\,$\pm$\,standard deviation across $N_{\rm TOT}=30$
+independent mask realizations.
+\colorbox{green!30}{\textbf{Bold green}} marks the best method per column;
+for IQR coverage, where the ideal is 0.5, it instead marks the method
+closest to 0.5.
+\textbf{Bold} (no shading) marks the runner-up.
+Superscript stars on the winning cell denote the significance of its margin
+over the runner-up; the testing procedure is described in
+Section~\ref{app:stats}.
+
+\section{Statistical Significance Testing}
+\label{app:stats}
+
+\subsection*{Paired \textit{t}-test}
+
+Because every method in each experimental cell receives the same $N_{\rm TOT}=30$
+mask realizations, observations are naturally paired.
+For a given metric $\mathcal{M}$, missingness mechanism, and fraction $p$,
+let $a_i$ and $b_i$ denote the metric values of the winner and runner-up on
+realization $i = 1,\ldots,n$, with $n = 30$.
+Define the paired differences
+\begin{equation}
+  d_i \;=\; a_i - b_i.
+\end{equation}
+For RMSE and EigL2 (lower is better) this measures how much better
+the winner is on each realization.
+For IQR coverage (ideal value 0.5), the comparison is on absolute deviations
+from the ideal:
+\begin{equation}
+  d_i \;=\; |a_i - 0.5| \;-\; |b_i - 0.5|,
+\end{equation}
+so $d_i < 0$ indicates the winner is closer to the ideal.
+
+The one-sample $t$-statistic tests $H_0\colon \mu_d = 0$ against $H_1\colon \mu_d \neq 0$:
+\begin{equation}
+  t \;=\; \frac{\bar{d}}{s_d / \sqrt{n}},
+  \qquad
+  \bar{d} = \frac{1}{n}\sum_{i=1}^{n} d_i,
+  \qquad
+  s_d^2 = \frac{1}{n-1}\sum_{i=1}^{n}(d_i - \bar{d})^2.
+\end{equation}
+Under $H_0$, $t$ follows a $t$-distribution with $n-1 = 29$ degrees of freedom.
+The two-tailed raw $p$-value is $p_{\rm raw} = 2\,P(T_{29} \geq |t|)$.
+
+\subsection*{Holm--Bonferroni correction}
+
+There are $m = 60$ winner-vs-runner-up tests in total across all metrics,
+mechanisms, and fractions.
+Let $p_{(1)} \leq p_{(2)} \leq \cdots \leq p_{(m)}$ denote the raw $p$-values
+in ascending order, with $p_{(k)}$ belonging to hypothesis $H_{(k)}$.
+The Holm--Bonferroni adjusted $p$-value for hypothesis $H_{(k)}$ is
+\begin{equation}
+  p_{(k)}^{\rm adj}
+  \;=\;
+  \min\!\left(1,\;
+  \max_{j \leq k}\;\bigl[p_{(j)}\cdot(m - j + 1)\bigr]
+  \right).
+\end{equation}
+The adjusted values are non-decreasing by construction.
+$H_{(k)}$ is rejected at level $\alpha$ if and only if $p_{(k)}^{\rm adj} < \alpha$.
+
+\subsection*{Star thresholds}
+
+Significance stars are placed as superscripts on the winning (bold green) cell only.
+The runner-up cell carries no stars.
+
+\begin{center}
+\begin{tabular}{cl}
+\hline
+Superscript & Threshold on adjusted $p$-value \\
+\hline
+$^{*}$   & $p_{\rm adj} < 0.05$ \\
+$^{**}$  & $p_{\rm adj} < 0.01$ \\
+$^{***}$ & $p_{\rm adj} < 0.001$ \\
+\hline
+\end{tabular}
+\end{center}
+
+\noindent A winning cell without a superscript indicates the margin over the
+runner-up does not survive correction ($p_{\rm adj} \geq 0.05$).
+
+\section{RMSE on Masked Entries}
+\label{app:rmse}
+
+\begin{table*}[h!]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\caption{RMSE on Masked Entries under MCAR missingness.}
+\label{tab:rmse_mcar}
+\begin{tabular}{lrrrrrr}
+\hline\hline
+\textbf{Method} & $p=0.1$ & $p=0.2$ & $p=0.3$ & $p=0.4$ & $p=0.5$ & $p=0.6$ \\
+\hline
+Mean & $0.992 \pm 0.088$ & $0.982 \pm 0.050$ & $0.988 \pm 0.050$ & $1.006 \pm 0.038$ & $1.005 \pm 0.028$ & $1.006 \pm 0.024$ \\
+Median & $1.010 \pm 0.091$ & $1.001 \pm 0.053$ & $1.008 \pm 0.052$ & $1.028 \pm 0.040$ & $1.024 \pm 0.028$ & $1.026 \pm 0.025$ \\
+KNN ($k=5$) & $0.902 \pm 0.074$ & $0.963 \pm 0.047$ & $1.023 \pm 0.047$ & $1.074 \pm 0.042$ & $1.081 \pm 0.026$ & $1.083 \pm 0.022$ \\
+MICE (PMM) & $\mathbf{0.781 \pm 0.073}$ & \cellcolor{green!30}$\mathbf{0.806 \pm 0.044}$ & \cellcolor{green!30}$\mathbf{0.858 \pm 0.045}$ & $\mathbf{0.904 \pm 0.042}$ & \cellcolor{green!30}$\mathbf{0.935 \pm 0.031}$ & \cellcolor{green!30}$\mathbf{0.960 \pm 0.023}^{**}$ \\
+MissForest & \cellcolor{green!30}$\mathbf{0.773 \pm 0.059}$ & $\mathbf{0.813 \pm 0.039}$ & $0.883 \pm 0.046$ & $0.944 \pm 0.043$ & $1.020 \pm 0.039$ & $1.096 \pm 0.063$ \\
+kNN$\times$KDE & $0.926 \pm 0.082$ & $0.974 \pm 0.050$ & $1.027 \pm 0.050$ & $1.079 \pm 0.040$ & $1.150 \pm 0.045$ & $1.214 \pm 0.058$ \\
+\textbf{SWRF-Impute} & $0.789 \pm 0.055$ & $0.821 \pm 0.035$ & $\mathbf{0.859 \pm 0.033}$ & \cellcolor{green!30}$\mathbf{0.899 \pm 0.039}$ & $\mathbf{0.939 \pm 0.034}$ & $\mathbf{0.977 \pm 0.030}$ \\
+\hline
+\end{tabular}
+\end{table*}
+
+\begin{table*}[h!]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\caption{RMSE on Masked Entries under MAR missingness.}
+\label{tab:rmse_mar}
+\begin{tabular}{lrrrrrr}
+\hline\hline
+\textbf{Method} & $p=0.1$ & $p=0.2$ & $p=0.3$ & $p=0.4$ & $p=0.5$ & $p=0.6$ \\
+\hline
+Mean & $1.040 \pm 0.118$ & $1.026 \pm 0.091$ & $1.018 \pm 0.067$ & $1.032 \pm 0.050$ & $1.023 \pm 0.041$ & $\mathbf{1.015 \pm 0.029}$ \\
+Median & $1.060 \pm 0.122$ & $1.046 \pm 0.094$ & $1.037 \pm 0.069$ & $1.053 \pm 0.052$ & $1.044 \pm 0.044$ & $1.036 \pm 0.030$ \\
+KNN ($k=5$) & $0.918 \pm 0.079$ & $0.979 \pm 0.050$ & $1.023 \pm 0.043$ & $1.035 \pm 0.043$ & $1.074 \pm 0.058$ & $1.068 \pm 0.036$ \\
+MICE (PMM) & $0.823 \pm 0.098$ & $0.870 \pm 0.074$ & \cellcolor{green!30}$\mathbf{0.896 \pm 0.061}$ & \cellcolor{green!30}$\mathbf{0.939 \pm 0.041}$ & \cellcolor{green!30}$\mathbf{0.964 \pm 0.030}$ & \cellcolor{green!30}$\mathbf{0.982 \pm 0.020}^{***}$ \\
+MissForest & \cellcolor{green!30}$\mathbf{0.776 \pm 0.073}^{***}$ & $\mathbf{0.869 \pm 0.055}$ & $0.920 \pm 0.063$ & $1.009 \pm 0.056$ & $1.060 \pm 0.049$ & $1.132 \pm 0.067$ \\
+kNN$\times$KDE & $0.969 \pm 0.105$ & $1.004 \pm 0.093$ & $1.040 \pm 0.076$ & $1.085 \pm 0.051$ & $1.105 \pm 0.102$ & $1.117 \pm 0.116$ \\
+\textbf{SWRF-Impute} & $\mathbf{0.804 \pm 0.073}$ & \cellcolor{green!30}$\mathbf{0.863 \pm 0.054}$ & $\mathbf{0.901 \pm 0.053}$ & $\mathbf{0.949 \pm 0.034}$ & $\mathbf{0.975 \pm 0.034}$ & $1.025 \pm 0.035$ \\
+\hline
+\end{tabular}
+\end{table*}
+
+\begin{table*}[h!]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\caption{RMSE on Masked Entries under MNAR missingness.}
+\label{tab:rmse_mnar}
+\begin{tabular}{lrrrrrr}
+\hline\hline
+\textbf{Method} & $p=0.1$ & $p=0.2$ & $p=0.3$ & $p=0.4$ & $p=0.5$ & $p=0.6$ \\
+\hline
+Mean & $1.384 \pm 0.089$ & $1.329 \pm 0.050$ & $1.309 \pm 0.046$ & $1.283 \pm 0.028$ & $1.231 \pm 0.018$ & $1.180 \pm 0.016$ \\
+Median & $1.417 \pm 0.090$ & $1.357 \pm 0.050$ & $1.332 \pm 0.047$ & $1.301 \pm 0.027$ & $1.246 \pm 0.018$ & $1.191 \pm 0.016$ \\
+KNN ($k=5$) & $1.233 \pm 0.082$ & $1.292 \pm 0.049$ & $1.318 \pm 0.046$ & $1.316 \pm 0.029$ & $1.274 \pm 0.019$ & $1.214 \pm 0.018$ \\
+MICE (PMM) & $1.111 \pm 0.096$ & $1.119 \pm 0.049$ & $1.166 \pm 0.051$ & $\mathbf{1.186 \pm 0.030}$ & $\mathbf{1.173 \pm 0.016}$ & \cellcolor{green!30}$\mathbf{1.151 \pm 0.014}$ \\
+MissForest & $\mathbf{1.024 \pm 0.079}$ & $\mathbf{1.068 \pm 0.048}$ & $\mathbf{1.136 \pm 0.052}$ & $1.196 \pm 0.038$ & $1.226 \pm 0.032$ & $1.230 \pm 0.033$ \\
+kNN$\times$KDE & $1.265 \pm 0.087$ & $1.290 \pm 0.058$ & $1.306 \pm 0.049$ & $1.305 \pm 0.028$ & $1.282 \pm 0.025$ & $1.244 \pm 0.036$ \\
+\textbf{SWRF-Impute} & \cellcolor{green!30}$\mathbf{1.018 \pm 0.081}$ & \cellcolor{green!30}$\mathbf{1.058 \pm 0.047}$ & \cellcolor{green!30}$\mathbf{1.113 \pm 0.052}^{***}$ & \cellcolor{green!30}$\mathbf{1.163 \pm 0.037}^{***}$ & \cellcolor{green!30}$\mathbf{1.166 \pm 0.025}$ & $\mathbf{1.152 \pm 0.020}$ \\
+\hline
+\end{tabular}
+\end{table*}
+
+% RSHM: RMSE not available for this mechanism.
+
+\section{Eigenvalue Spectrum Distance}
+\label{app:eigl2}
+
+\begin{table*}[h!]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\caption{Eigenvalue Spectrum Distance ($d_{\rm eig}$) under MCAR missingness.}
+\label{tab:eigl2_mcar}
+\begin{tabular}{lrrrrrr}
+\hline\hline
+\textbf{Method} & $p=0.1$ & $p=0.2$ & $p=0.3$ & $p=0.4$ & $p=0.5$ & $p=0.6$ \\
+\hline
+Mean & $2.955 \pm 0.204$ & $3.681 \pm 0.172$ & $4.056 \pm 0.144$ & $4.365 \pm 0.125$ & $4.606 \pm 0.126$ & $4.821 \pm 0.134$ \\
+Median & $2.966 \pm 0.203$ & $3.688 \pm 0.172$ & $4.062 \pm 0.149$ & $4.367 \pm 0.127$ & $4.609 \pm 0.130$ & $4.824 \pm 0.137$ \\
+KNN ($k=5$) & $2.049 \pm 0.274$ & $3.049 \pm 0.276$ & $3.737 \pm 0.187$ & $4.260 \pm 0.152$ & $4.538 \pm 0.130$ & $4.686 \pm 0.112$ \\
+MICE (PMM) & \cellcolor{green!30}$\mathbf{0.338 \pm 0.248}^{**}$ & \cellcolor{green!30}$\mathbf{0.602 \pm 0.379}^{***}$ & \cellcolor{green!30}$\mathbf{0.673 \pm 0.335}^{***}$ & \cellcolor{green!30}$\mathbf{1.107 \pm 0.276}^{***}$ & \cellcolor{green!30}$\mathbf{1.470 \pm 0.369}^{***}$ & \cellcolor{green!30}$\mathbf{2.310 \pm 0.415}^{***}$ \\
+MissForest & $\mathbf{0.541 \pm 0.148}$ & $\mathbf{1.060 \pm 0.160}$ & $\mathbf{1.473 \pm 0.186}$ & $\mathbf{1.834 \pm 0.232}$ & $\mathbf{2.323 \pm 0.249}$ & $\mathbf{2.727 \pm 0.266}$ \\
+kNN$\times$KDE & $2.083 \pm 0.303$ & $2.977 \pm 0.238$ & $3.506 \pm 0.214$ & $3.939 \pm 0.162$ & $4.259 \pm 0.153$ & $4.498 \pm 0.193$ \\
+\textbf{SWRF-Impute} & $0.670 \pm 0.171$ & $1.266 \pm 0.169$ & $1.766 \pm 0.154$ & $2.189 \pm 0.201$ & $2.699 \pm 0.151$ & $3.177 \pm 0.213$ \\
+\hline
+\end{tabular}
+\end{table*}
+
+\begin{table*}[h!]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\caption{Eigenvalue Spectrum Distance ($d_{\rm eig}$) under MAR missingness.}
+\label{tab:eigl2_mar}
+\begin{tabular}{lrrrrrr}
+\hline\hline
+\textbf{Method} & $p=0.1$ & $p=0.2$ & $p=0.3$ & $p=0.4$ & $p=0.5$ & $p=0.6$ \\
+\hline
+Mean & $3.098 \pm 0.337$ & $3.678 \pm 0.226$ & $4.111 \pm 0.222$ & $4.420 \pm 0.168$ & $4.564 \pm 0.179$ & $4.655 \pm 0.217$ \\
+Median & $3.101 \pm 0.340$ & $3.682 \pm 0.227$ & $4.112 \pm 0.227$ & $4.427 \pm 0.176$ & $4.568 \pm 0.179$ & $4.659 \pm 0.220$ \\
+KNN ($k=5$) & $2.048 \pm 0.380$ & $2.882 \pm 0.428$ & $3.453 \pm 0.591$ & $3.653 \pm 0.667$ & $3.801 \pm 0.674$ & $3.999 \pm 0.623$ \\
+MICE (PMM) & \cellcolor{green!30}$\mathbf{0.499 \pm 0.361}$ & \cellcolor{green!30}$\mathbf{0.551 \pm 0.329}^{***}$ & \cellcolor{green!30}$\mathbf{0.829 \pm 0.415}^{***}$ & \cellcolor{green!30}$\mathbf{1.195 \pm 0.317}^{***}$ & \cellcolor{green!30}$\mathbf{1.523 \pm 0.501}^{***}$ & \cellcolor{green!30}$\mathbf{1.954 \pm 0.385}^{***}$ \\
+MissForest & $\mathbf{0.684 \pm 0.181}$ & $\mathbf{1.136 \pm 0.175}$ & $\mathbf{1.552 \pm 0.259}$ & $\mathbf{1.980 \pm 0.299}$ & $\mathbf{2.230 \pm 0.336}$ & $\mathbf{2.624 \pm 0.363}$ \\
+kNN$\times$KDE & $2.156 \pm 0.274$ & $2.929 \pm 0.333$ & $3.547 \pm 0.333$ & $3.828 \pm 0.248$ & $3.870 \pm 0.284$ & $3.783 \pm 0.346$ \\
+\textbf{SWRF-Impute} & $0.804 \pm 0.182$ & $1.374 \pm 0.180$ & $1.884 \pm 0.185$ & $2.257 \pm 0.246$ & $2.539 \pm 0.290$ & $2.916 \pm 0.268$ \\
+\hline
+\end{tabular}
+\end{table*}
+
+\begin{table*}[h!]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\caption{Eigenvalue Spectrum Distance ($d_{\rm eig}$) under MNAR missingness.}
+\label{tab:eigl2_mnar}
+\begin{tabular}{lrrrrrr}
+\hline\hline
+\textbf{Method} & $p=0.1$ & $p=0.2$ & $p=0.3$ & $p=0.4$ & $p=0.5$ & $p=0.6$ \\
+\hline
+Mean & $3.503 \pm 0.134$ & $4.263 \pm 0.131$ & $4.580 \pm 0.165$ & $4.829 \pm 0.137$ & $5.045 \pm 0.168$ & $5.234 \pm 0.101$ \\
+Median & $3.508 \pm 0.138$ & $4.266 \pm 0.131$ & $4.582 \pm 0.166$ & $4.831 \pm 0.136$ & $5.046 \pm 0.172$ & $5.231 \pm 0.102$ \\
+KNN ($k=5$) & $2.480 \pm 0.182$ & $3.727 \pm 0.181$ & $4.320 \pm 0.173$ & $4.710 \pm 0.123$ & $4.970 \pm 0.137$ & $5.065 \pm 0.089$ \\
+MICE (PMM) & \cellcolor{green!30}$\mathbf{0.583 \pm 0.277}$ & \cellcolor{green!30}$\mathbf{1.307 \pm 0.430}$ & \cellcolor{green!30}$\mathbf{1.640 \pm 0.302}$ & $\mathbf{2.218 \pm 0.266}$ & $\mathbf{3.133 \pm 0.391}$ & $\mathbf{3.830 \pm 0.541}$ \\
+MissForest & $\mathbf{0.700 \pm 0.203}$ & $\mathbf{1.313 \pm 0.191}$ & $\mathbf{1.850 \pm 0.239}$ & \cellcolor{green!30}$\mathbf{2.195 \pm 0.241}$ & \cellcolor{green!30}$\mathbf{2.787 \pm 0.306}^{*}$ & \cellcolor{green!30}$\mathbf{3.081 \pm 0.339}^{***}$ \\
+kNN$\times$KDE & $2.555 \pm 0.232$ & $3.685 \pm 0.178$ & $4.215 \pm 0.178$ & $4.547 \pm 0.140$ & $4.789 \pm 0.177$ & $4.958 \pm 0.148$ \\
+\textbf{SWRF-Impute} & $0.895 \pm 0.201$ & $1.600 \pm 0.217$ & $2.249 \pm 0.195$ & $2.756 \pm 0.196$ & $3.449 \pm 0.351$ & $3.917 \pm 0.442$ \\
+\hline
+\end{tabular}
+\end{table*}
+
+\begin{table*}[h!]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\caption{Eigenvalue Spectrum Distance ($d_{\rm eig}$) under Realistic Stellar Host (RSHM) missingness.}
+\label{tab:eigl2_rshm}
+\begin{tabular}{lrrrrrr}
+\hline\hline
+\textbf{Method} & $p=0.1$ & $p=0.2$ & $p=0.3$ & $p=0.4$ & $p=0.5$ & $p=0.6$ \\
+\hline
+Mean & $2.699 \pm 0.199$ & $3.423 \pm 0.206$ & $3.867 \pm 0.154$ & $4.161 \pm 0.155$ & $4.401 \pm 0.204$ & $4.528 \pm 0.172$ \\
+Median & $2.664 \pm 0.207$ & $3.392 \pm 0.220$ & $3.837 \pm 0.166$ & $4.126 \pm 0.167$ & $4.369 \pm 0.221$ & $4.494 \pm 0.191$ \\
+KNN ($k=5$) & $1.641 \pm 0.277$ & $2.706 \pm 0.305$ & $3.325 \pm 0.208$ & $3.872 \pm 0.223$ & $4.243 \pm 0.214$ & $4.382 \pm 0.155$ \\
+MICE (PMM) & $\mathbf{0.334 \pm 0.215}$ & \cellcolor{green!30}$\mathbf{0.635 \pm 0.342}$ & \cellcolor{green!30}$\mathbf{0.645 \pm 0.459}^{***}$ & \cellcolor{green!30}$\mathbf{1.073 \pm 0.484}^{***}$ & \cellcolor{green!30}$\mathbf{1.532 \pm 0.487}^{***}$ & \cellcolor{green!30}$\mathbf{2.349 \pm 0.399}^{*}$ \\
+MissForest & \cellcolor{green!30}$\mathbf{0.299 \pm 0.110}$ & $\mathbf{0.843 \pm 0.182}$ & $\mathbf{1.369 \pm 0.199}$ & $\mathbf{1.726 \pm 0.227}$ & $\mathbf{2.205 \pm 0.221}$ & $\mathbf{2.674 \pm 0.252}$ \\
+kNN$\times$KDE & $1.745 \pm 0.361$ & $2.705 \pm 0.334$ & $3.229 \pm 0.180$ & $3.693 \pm 0.213$ & $4.038 \pm 0.274$ & $3.987 \pm 0.387$ \\
+\textbf{SWRF-Impute} & $0.371 \pm 0.141$ & $0.916 \pm 0.191$ & $1.546 \pm 0.176$ & $1.941 \pm 0.193$ & $2.302 \pm 0.184$ & $2.851 \pm 0.171$ \\
+\hline
+\end{tabular}
+\end{table*}
+
+\section{IQR Coverage}
+\label{app:coverage}
+
+\begin{table*}[h!]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\caption{IQR coverage under MCAR missingness (stochastic methods only; ideal $= 0.5$).}
+\label{tab:coverage_mcar}
+\begin{tabular}{lrrrrrr}
+\hline\hline
+\textbf{Method} & $p=0.1$ & $p=0.2$ & $p=0.3$ & $p=0.4$ & $p=0.5$ & $p=0.6$ \\
+\hline
+MICE (PMM) & $0.545 \pm 0.028$ & $\mathbf{0.553 \pm 0.022}$ & $\mathbf{0.553 \pm 0.018}$ & $\mathbf{0.544 \pm 0.016}$ & \cellcolor{green!30}$\mathbf{0.534 \pm 0.014}^{***}$ & \cellcolor{green!30}$\mathbf{0.535 \pm 0.012}^{***}$ \\
+kNN$\times$KDE & \cellcolor{green!30}$\mathbf{0.516 \pm 0.018}^{**}$ & \cellcolor{green!30}$\mathbf{0.509 \pm 0.016}^{***}$ & \cellcolor{green!30}$\mathbf{0.492 \pm 0.017}^{***}$ & \cellcolor{green!30}$\mathbf{0.463 \pm 0.015}$ & $\mathbf{0.397 \pm 0.021}$ & $0.231 \pm 0.037$ \\
+\textbf{SWRF-Impute} & $\mathbf{0.460 \pm 0.022}$ & $0.439 \pm 0.015$ & $0.411 \pm 0.014$ & $0.399 \pm 0.016$ & $0.388 \pm 0.012$ & $\mathbf{0.387 \pm 0.011}$ \\
+\hline
+\end{tabular}
+\end{table*}
+
+\begin{table*}[h!]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\caption{IQR coverage under MAR missingness (stochastic methods only; ideal $= 0.5$).}
+\label{tab:coverage_mar}
+\begin{tabular}{lrrrrrr}
+\hline\hline
+\textbf{Method} & $p=0.1$ & $p=0.2$ & $p=0.3$ & $p=0.4$ & $p=0.5$ & $p=0.6$ \\
+\hline
+MICE (PMM) & $\mathbf{0.535 \pm 0.033}$ & $\mathbf{0.529 \pm 0.022}$ & $\mathbf{0.527 \pm 0.023}$ & \cellcolor{green!30}$\mathbf{0.517 \pm 0.020}$ & \cellcolor{green!30}$\mathbf{0.505 \pm 0.024}^{*}$ & \cellcolor{green!30}$\mathbf{0.502 \pm 0.023}^{*}$ \\
+kNN$\times$KDE & \cellcolor{green!30}$\mathbf{0.504 \pm 0.043}$ & \cellcolor{green!30}$\mathbf{0.499 \pm 0.038}$ & \cellcolor{green!30}$\mathbf{0.480 \pm 0.041}$ & $\mathbf{0.455 \pm 0.049}$ & $\mathbf{0.444 \pm 0.071}$ & $\mathbf{0.430 \pm 0.084}$ \\
+\textbf{SWRF-Impute} & $0.451 \pm 0.039$ & $0.418 \pm 0.029$ & $0.404 \pm 0.024$ & $0.389 \pm 0.020$ & $0.385 \pm 0.028$ & $0.372 \pm 0.022$ \\
+\hline
+\end{tabular}
+\end{table*}
+
+\begin{table*}[h!]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\caption{IQR coverage under MNAR missingness (stochastic methods only; ideal $= 0.5$).}
+\label{tab:coverage_mnar}
+\begin{tabular}{lrrrrrr}
+\hline\hline
+\textbf{Method} & $p=0.1$ & $p=0.2$ & $p=0.3$ & $p=0.4$ & $p=0.5$ & $p=0.6$ \\
+\hline
+MICE (PMM) & \cellcolor{green!30}$\mathbf{0.424 \pm 0.031}^{***}$ & \cellcolor{green!30}$\mathbf{0.414 \pm 0.022}^{***}$ & \cellcolor{green!30}$\mathbf{0.384 \pm 0.017}^{***}$ & \cellcolor{green!30}$\mathbf{0.361 \pm 0.020}^{***}$ & \cellcolor{green!30}$\mathbf{0.325 \pm 0.014}^{***}$ & \cellcolor{green!30}$\mathbf{0.300 \pm 0.013}^{***}$ \\
+kNN$\times$KDE & $0.359 \pm 0.022$ & $0.327 \pm 0.016$ & $\mathbf{0.309 \pm 0.013}$ & $\mathbf{0.284 \pm 0.019}$ & $\mathbf{0.252 \pm 0.021}$ & $0.151 \pm 0.029$ \\
+\textbf{SWRF-Impute} & $\mathbf{0.367 \pm 0.021}$ & $\mathbf{0.333 \pm 0.020}$ & $0.294 \pm 0.015$ & $0.256 \pm 0.009$ & $0.220 \pm 0.012$ & $\mathbf{0.205 \pm 0.010}$ \\
+\hline
+\end{tabular}
+\end{table*}
+
+% RSHM: Coverage not available for this mechanism.
+
+% ============================================================
+% APPENDIX — Full PCA Loading Tables
+% One table per tau level (tau=0.40 and 0.50 fit in one table each;
+% tau=0.60, 0.70, 0.80 are split across two tables at PC4/5/5 respectively).
+% Columns: Feature | CC loading | SWRF loading | SWRF std | MICE loading | MICE std
+% PC header rows give eigenvalue and explained-variance for all three methods.
+% Sign of each eigenvector is arbitrary; interpretive content lies in relative
+% signs within a component, not absolute orientation.
+% ============================================================
+
+\section{PCA Loading Tables}
+\label{app:pca}
+
+Tables~\ref{tab:pca_tau040}--\ref{tab:pca_tau080b} report the full PCA loading
+matrices at each NaN limit $\tau$.
+For each principal component a shaded header row gives the eigenvalue and
+fraction of explained variance under complete-case (CC), SWRF-Imputed
+Rubin-pooled (SWRF), and MICE Rubin-pooled (MICE) analysis.
+Loading columns give the CC scalar loading, the SWRF pooled mean loading with
+its ensemble standard deviation, and the MICE pooled mean loading with its
+ensemble standard deviation.
+All imputed results use $M = 5$ independent chains of $K = 4$ post-burn-in
+draws each ($K_{\rm total} = 20$).
+The overall sign of each eigenvector is arbitrary; a global sign flip between
+columns is equivalent and should not be interpreted as disagreement.
+
+\subsection*{$\tau = 0.40$}
+
+\begin{table*}[h!]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\caption{PCA loadings at $\tau = 0.40$ ($P = 5$ features:
+\texttt{sy\_snum}, \texttt{sy\_pnum}, \texttt{st\_teff}, \texttt{st\_rad},
+\texttt{st\_mass}).
+CC uses $N = 2891$ complete-case rows; SWRF and MICE use $N = 5008$.
+The \texttt{sy\_pnum} loading on PC1 collapses from $+0.203$ (CC) to
+$-0.067 \pm 0.030$ (SWRF) and $-0.122 \pm 0.016$ (MICE).}
+\label{tab:pca_tau040}
+\begin{tabular}{lrrrrr}
+\hline\hline
+\textbf{Feature} & \textbf{CC} & \textbf{SWRF} & \textbf{$\pm$std} & \textbf{MICE} & \textbf{$\pm$std} \\
+\hline
+\multicolumn{6}{l}{\cellcolor{gray!10}\textbf{PC~1} \textemdash\ CC: $\lambda = 1.4729$ (29.4\%); SWRF: $1.4622 \pm 0.0348$ (29.2\%); MICE: $1.5312 \pm 0.0241$ (30.6\%)} \\
+\hline
+\texttt{sy\_snum}  &  0.0849 &  0.0939 & 0.0769 & $-0.2534$ & 0.0307 \\
+\texttt{sy\_pnum}  &  0.2027 & $-0.0673$ & 0.0303 & $-0.1222$ & 0.0158 \\
+\texttt{st\_teff}  & $-0.3179$ &  0.3661 & 0.0811 &  0.4318 & 0.0244 \\
+\texttt{st\_rad}   & $-0.5945$ &  0.5787 & 0.0429 &  0.5201 & 0.0172 \\
+\texttt{st\_mass}  & $-0.7051$ &  0.7098 & 0.0069 &  0.6797 & 0.0080 \\
+\hline
+\multicolumn{6}{l}{\cellcolor{gray!10}\textbf{PC~2} \textemdash\ CC: $\lambda = 1.0781$ (21.6\%); SWRF: $1.0594 \pm 0.0226$ (21.2\%); MICE: $1.0812 \pm 0.0129$ (21.6\%)} \\
+\hline
+\texttt{sy\_snum}  &  0.4860 & $-0.2673$ & 0.3390 & $-0.5302$ & 0.0653 \\
+\texttt{sy\_pnum}  & $-0.2393$ &  0.3461 & 0.2867 &  0.2754 & 0.1064 \\
+\texttt{st\_teff}  & $-0.7297$ &  0.6662 & 0.1168 &  0.5718 & 0.0216 \\
+\texttt{st\_rad}   &  0.4160 & $-0.4025$ & 0.0842 & $-0.5384$ & 0.0234 \\
+\texttt{st\_mass}  & $-0.0320$ &  0.0557 & 0.0549 & $-0.1010$ & 0.0331 \\
+\hline
+\multicolumn{6}{l}{\cellcolor{gray!10}\textbf{PC~3} \textemdash\ CC: $\lambda = 0.9972$ (19.9\%); SWRF: $1.0150 \pm 0.0064$ (20.3\%); MICE: $0.9901 \pm 0.0029$ (19.8\%)} \\
+\hline
+\texttt{sy\_snum}  &  0.5825 &  0.6500 & 0.2189 &  0.3137 & 0.1477 \\
+\texttt{sy\_pnum}  & $-0.6218$ &  0.6008 & 0.2997 &  0.9099 & 0.0765 \\
+\texttt{st\_teff}  &  0.3982 & $-0.0558$ & 0.2740 &  0.0258 & 0.0288 \\
+\texttt{st\_rad}   & $-0.3399$ & $-0.0004$ & 0.1427 &  0.1595 & 0.0458 \\
+\texttt{st\_mass}  & $-0.0015$ &  0.0379 & 0.0337 &  0.1404 & 0.0159 \\
+\hline
+\multicolumn{6}{l}{\cellcolor{gray!10}\textbf{PC~4} \textemdash\ CC: $\lambda = 0.9564$ (19.1\%); SWRF: $0.9432 \pm 0.0211$ (18.9\%); MICE: $0.8957 \pm 0.0186$ (17.9\%)} \\
+\hline
+\texttt{sy\_snum}  & $-0.6420$ &  0.5670 & 0.1238 &  0.7272 & 0.0411 \\
+\texttt{sy\_pnum}  & $-0.7176$ & $-0.5850$ & 0.1314 & $-0.2337$ & 0.1079 \\
+\texttt{st\_teff}  & $-0.1865$ &  0.3873 & 0.0734 &  0.5417 & 0.0314 \\
+\texttt{st\_rad}   & $-0.0051$ & $-0.3842$ & 0.0593 & $-0.3046$ & 0.0463 \\
+\texttt{st\_mass}  & $-0.1952$ & $-0.0222$ & 0.0257 &  0.1204 & 0.0322 \\
+\hline
+\multicolumn{6}{l}{\cellcolor{gray!10}\textbf{PC~5} \textemdash\ CC: $\lambda = 0.4971$ (9.9\%); SWRF: $0.5212 \pm 0.0299$ (10.4\%); MICE: $0.5028 \pm 0.0276$ (10.1\%)} \\
+\hline
+\texttt{sy\_snum}  & $-0.0720$ &  0.0827 & 0.0507 & $-0.0226$ & 0.0329 \\
+\texttt{sy\_pnum}  & $-0.0084$ &  0.0046 & 0.0216 &  0.0099 & 0.0190 \\
+\texttt{st\_teff}  & $-0.4161$ &  0.4199 & 0.0424 & $-0.4350$ & 0.0288 \\
+\texttt{st\_rad}   & $-0.5983$ &  0.5696 & 0.0377 & $-0.5624$ & 0.0206 \\
+\texttt{st\_mass}  &  0.6809 & $-0.6976$ & 0.0067 &  0.7010 & 0.0052 \\
+\hline\hline
+\end{tabular}
+\end{table*}
+
+\subsection*{$\tau = 0.50$}
+
+\begin{table*}[h!]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\caption{PCA loadings at $\tau = 0.50$ ($P = 6$ features:
+\texttt{sy\_snum}, \texttt{sy\_pnum}, \texttt{st\_teff}, \texttt{st\_rad},
+\texttt{st\_mass}, \texttt{st\_met\_FeH}).
+CC uses $N = 2359$ complete-case rows; SWRF and MICE use $N = 5008$.
+The \texttt{sy\_pnum} loading on PC1 collapses from $+0.249$ (CC) to
+$+0.045 \pm 0.022$ (SWRF) and $-0.137 \pm 0.017$ (MICE).}
+\label{tab:pca_tau050}
+\begin{tabular}{lrrrrr}
+\hline\hline
+\textbf{Feature} & \textbf{CC} & \textbf{SWRF} & \textbf{$\pm$std} & \textbf{MICE} & \textbf{$\pm$std} \\
+\hline
+\multicolumn{6}{l}{\cellcolor{gray!10}\textbf{PC~1} \textemdash\ CC: $\lambda = 1.4827$ (24.7\%); SWRF: $1.4828 \pm 0.0443$ (24.7\%); MICE: $1.4853 \pm 0.0281$ (24.8\%)} \\
+\hline
+\texttt{sy\_snum}     & $-0.1353$ & $-0.2389$ & 0.0420 & $-0.2297$ & 0.0328 \\
+\texttt{sy\_pnum}     &  0.2487 &  0.0445 & 0.0221 & $-0.1371$ & 0.0171 \\
+\texttt{st\_teff}     & $-0.3366$ & $-0.2740$ & 0.0719 &  0.4354 & 0.0243 \\
+\texttt{st\_rad}      & $-0.5344$ & $-0.6088$ & 0.0299 &  0.4567 & 0.0299 \\
+\texttt{st\_mass}     & $-0.7214$ & $-0.6946$ & 0.0121 &  0.6786 & 0.0104 \\
+\texttt{st\_met\_FeH} & $-0.0242$ &  0.0455 & 0.0579 &  0.2563 & 0.0395 \\
+\hline
+\multicolumn{6}{l}{\cellcolor{gray!10}\textbf{PC~2} \textemdash\ CC: $\lambda = 1.2928$ (21.5\%); SWRF: $1.0983 \pm 0.0221$ (18.3\%); MICE: $1.2148 \pm 0.0182$ (20.2\%)} \\
+\hline
+\texttt{sy\_snum}     &  0.0334 &  0.3891 & 0.0957 & $-0.3619$ & 0.0511 \\
+\texttt{sy\_pnum}     &  0.0566 &  0.0864 & 0.1213 & $-0.0230$ & 0.0653 \\
+\texttt{st\_teff}     & $-0.6073$ & $-0.5004$ & 0.1770 &  0.3722 & 0.0323 \\
+\texttt{st\_rad}      &  0.5143 &  0.2669 & 0.0959 & $-0.6054$ & 0.0301 \\
+\texttt{st\_mass}     & $-0.0643$ & $-0.2019$ & 0.0504 & $-0.1747$ & 0.0338 \\
+\texttt{st\_met\_FeH} & $-0.5985$ & $-0.6433$ & 0.0697 &  0.5687 & 0.0240 \\
+\hline
+\multicolumn{6}{l}{\cellcolor{gray!10}\textbf{PC~3} \textemdash\ CC: $\lambda = 1.0217$ (17.0\%); SWRF: $1.0297 \pm 0.0152$ (17.2\%); MICE: $1.0060 \pm 0.0083$ (16.8\%)} \\
+\hline
+\texttt{sy\_snum}     &  0.8144 & $-0.1676$ & 0.1750 & $-0.0055$ & 0.1466 \\
+\texttt{sy\_pnum}     & $-0.5170$ & $-0.7148$ & 0.1796 &  0.9294 & 0.0296 \\
+\texttt{st\_teff}     & $-0.1505$ & $-0.4599$ & 0.2353 &  0.2706 & 0.0496 \\
+\texttt{st\_rad}      & $-0.1613$ &  0.2196 & 0.0686 & $-0.0367$ & 0.0417 \\
+\texttt{st\_mass}     & $-0.1421$ &  0.0066 & 0.0417 &  0.0938 & 0.0414 \\
+\texttt{st\_met\_FeH} &  0.0260 &  0.2457 & 0.1762 & $-0.1519$ & 0.0676 \\
+\hline
+\multicolumn{6}{l}{\cellcolor{gray!10}\textbf{PC~4} \textemdash\ CC: $\lambda = 0.9501$ (15.8\%); SWRF: $0.9793 \pm 0.0160$ (16.3\%); MICE: $0.9371 \pm 0.0192$ (15.6\%)} \\
+\hline
+\texttt{sy\_snum}     & $-0.5512$ &  0.4664 & 0.2029 &  0.8654 & 0.0450 \\
+\texttt{sy\_pnum}     & $-0.8079$ &  0.3531 & 0.3834 & $-0.0406$ & 0.1791 \\
+\texttt{st\_teff}     & $-0.0916$ & $-0.3432$ & 0.1037 &  0.2548 & 0.1423 \\
+\texttt{st\_rad}      &  0.0524 & $-0.0441$ & 0.0754 & $-0.1739$ & 0.0651 \\
+\texttt{st\_mass}     & $-0.1729$ &  0.0781 & 0.0304 &  0.1443 & 0.0374 \\
+\texttt{st\_met\_FeH} &  0.0493 &  0.5781 & 0.1144 &  0.2595 & 0.1141 \\
+\hline
+\multicolumn{6}{l}{\cellcolor{gray!10}\textbf{PC~5} \textemdash\ CC: $\lambda = 0.8479$ (14.1\%); SWRF: $0.9251 \pm 0.0179$ (15.4\%); MICE: $0.8481 \pm 0.0133$ (14.1\%)} \\
+\hline
+\texttt{sy\_snum}     &  0.0096 & $-0.6567$ & 0.1723 &  0.0096 & 0.2029 \\
+\texttt{sy\_pnum}     &  0.1091 &  0.4170 & 0.0739 &  0.2717 & 0.0816 \\
+\texttt{st\_teff}     & $-0.5352$ & $-0.3370$ & 0.1378 & $-0.6301$ & 0.0418 \\
+\texttt{st\_rad}      &  0.2790 &  0.3753 & 0.0539 &  0.1719 & 0.0598 \\
+\texttt{st\_mass}     &  0.0524 &  0.0714 & 0.0442 &  0.1003 & 0.0448 \\
+\texttt{st\_met\_FeH} &  0.7881 &  0.0537 & 0.2957 &  0.6618 & 0.0429 \\
+\hline
+\multicolumn{6}{l}{\cellcolor{gray!10}\textbf{PC~6} \textemdash\ CC: $\lambda = 0.4074$ (6.8\%); SWRF: $0.4860 \pm 0.0301$ (8.1\%); MICE: $0.5100 \pm 0.0279$ (8.5\%)} \\
+\hline
+\texttt{sy\_snum}     &  0.1161 & $-0.1049$ & 0.0467 &  0.0676 & 0.0292 \\
+\texttt{sy\_pnum}     &  0.0551 & $-0.0119$ & 0.0122 &  0.0341 & 0.0187 \\
+\texttt{st\_teff}     &  0.4477 & $-0.3463$ & 0.0429 &  0.3349 & 0.0334 \\
+\texttt{st\_rad}      &  0.5859 & $-0.5878$ & 0.0237 &  0.5944 & 0.0134 \\
+\texttt{st\_mass}     & $-0.6501$ &  0.6773 & 0.0125 & $-0.6808$ & 0.0072 \\
+\texttt{st\_met\_FeH} &  0.1308 & $-0.2419$ & 0.0434 &  0.2497 & 0.0273 \\
+\hline\hline
+\end{tabular}
+\end{table*}
+
+\subsection*{$\tau = 0.60$}
+
+\begin{table*}[h!]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\caption{PCA loadings at $\tau = 0.60$, PC1--4 ($P = 8$ features:
+\texttt{sy\_snum}, \texttt{sy\_pnum}, \texttt{st\_teff}, \texttt{st\_rad},
+\texttt{st\_mass}, \texttt{st\_logg}, \texttt{st\_age}, \texttt{st\_met\_FeH}).
+CC uses $N = 933$ complete-case rows; SWRF and MICE use $N = 5008$.
+Continued in Table~\ref{tab:pca_tau060b}.}
+\label{tab:pca_tau060a}
+\begin{tabular}{lrrrrr}
+\hline\hline
+\textbf{Feature} & \textbf{CC} & \textbf{SWRF} & \textbf{$\pm$std} & \textbf{MICE} & \textbf{$\pm$std} \\
+\hline
+\multicolumn{6}{l}{\cellcolor{gray!10}\textbf{PC~1} \textemdash\ CC: $\lambda = 2.5180$ (31.4\%); SWRF: $2.1188 \pm 0.0278$ (26.5\%); MICE: $2.1644 \pm 0.0318$ (27.1\%)} \\
+\hline
+\texttt{sy\_snum}     & $-0.0302$ & $-0.0501$ & 0.0169 & $-0.1109$ & 0.0122 \\
+\texttt{sy\_pnum}     & $-0.1647$ & $-0.0744$ & 0.0062 & $-0.1020$ & 0.0096 \\
+\texttt{st\_teff}     &  0.3600 &  0.1431 & 0.0315 &  0.1648 & 0.0266 \\
+\texttt{st\_rad}      &  0.3907 &  0.5625 & 0.0105 &  0.5284 & 0.0100 \\
+\texttt{st\_mass}     &  0.5829 &  0.5080 & 0.0077 &  0.5058 & 0.0111 \\
+\texttt{st\_logg}     & $-0.5209$ & $-0.6030$ & 0.0052 & $-0.5922$ & 0.0091 \\
+\texttt{st\_age}      & $-0.2726$ & $-0.1603$ & 0.0134 & $-0.2354$ & 0.0103 \\
+\texttt{st\_met\_FeH} &  0.0649 &  0.0779 & 0.0136 &  0.0845 & 0.0247 \\
+\hline
+\multicolumn{6}{l}{\cellcolor{gray!10}\textbf{PC~2} \textemdash\ CC: $\lambda = 1.6243$ (20.3\%); SWRF: $1.2811 \pm 0.0123$ (16.0\%); MICE: $1.3102 \pm 0.0223$ (16.4\%)} \\
+\hline
+\texttt{sy\_snum}     & $-0.0591$ & $-0.0388$ & 0.0641 &  0.0657 & 0.1018 \\
+\texttt{sy\_pnum}     & $-0.1005$ &  0.0079 & 0.0382 &  0.0159 & 0.0519 \\
+\texttt{st\_teff}     &  0.5141 & $-0.3097$ & 0.0507 &  0.2831 & 0.1062 \\
+\texttt{st\_rad}      & $-0.5586$ &  0.3091 & 0.0240 & $-0.3434$ & 0.0366 \\
+\texttt{st\_mass}     &  0.2051 & $-0.2226$ & 0.0173 &  0.1030 & 0.0235 \\
+\texttt{st\_logg}     &  0.3771 & $-0.2001$ & 0.0113 &  0.1570 & 0.0203 \\
+\texttt{st\_age}      & $-0.2387$ &  0.5488 & 0.0304 & $-0.5416$ & 0.0424 \\
+\texttt{st\_met\_FeH} &  0.4109 & $-0.6377$ & 0.0194 &  0.6653 & 0.0191 \\
+\hline
+\multicolumn{6}{l}{\cellcolor{gray!10}\textbf{PC~3} \textemdash\ CC: $\lambda = 1.0383$ (13.0\%); SWRF: $1.0425 \pm 0.0122$ (13.0\%); MICE: $1.1105 \pm 0.0220$ (13.9\%)} \\
+\hline
+\texttt{sy\_snum}     &  0.1122 &  0.3469 & 0.3927 & $-0.6771$ & 0.0617 \\
+\texttt{sy\_pnum}     &  0.6666 & $-0.1301$ & 0.3624 & $-0.0068$ & 0.0790 \\
+\texttt{st\_teff}     &  0.1832 & $-0.5460$ & 0.3620 &  0.5947 & 0.0840 \\
+\texttt{st\_rad}      & $-0.0800$ &  0.1327 & 0.0651 & $-0.1900$ & 0.0582 \\
+\texttt{st\_mass}     &  0.0615 & $-0.0932$ & 0.1102 &  0.0635 & 0.0429 \\
+\texttt{st\_logg}     &  0.0889 & $-0.0172$ & 0.0290 &  0.0432 & 0.0326 \\
+\texttt{st\_age}      & $-0.4535$ & $-0.2740$ & 0.1833 &  0.3272 & 0.1059 \\
+\texttt{st\_met\_FeH} & $-0.5346$ &  0.0923 & 0.1867 & $-0.0354$ & 0.0828 \\
+\hline
+\multicolumn{6}{l}{\cellcolor{gray!10}\textbf{PC~4} \textemdash\ CC: $\lambda = 1.0352$ (12.9\%); SWRF: $1.0134 \pm 0.0072$ (12.7\%); MICE: $1.0074 \pm 0.0078$ (12.6\%)} \\
+\hline
+\texttt{sy\_snum}     &  0.8993 & $-0.5120$ & 0.4775 & $-0.1787$ & 0.1135 \\
+\texttt{sy\_pnum}     & $-0.3774$ & $-0.4859$ & 0.2040 & $-0.9118$ & 0.0448 \\
+\texttt{st\_teff}     &  0.0039 & $-0.1841$ & 0.3898 & $-0.2154$ & 0.0601 \\
+\texttt{st\_rad}      & $-0.0314$ & $-0.0209$ & 0.0873 & $-0.0487$ & 0.0318 \\
+\texttt{st\_mass}     & $-0.0305$ & $-0.0972$ & 0.0577 & $-0.1706$ & 0.0221 \\
+\texttt{st\_logg}     &  0.0703 & $-0.0109$ & 0.0185 & $-0.0469$ & 0.0155 \\
+\texttt{st\_age}      & $-0.1453$ &  0.0178 & 0.2168 &  0.0361 & 0.0475 \\
+\texttt{st\_met\_FeH} & $-0.1442$ &  0.1295 & 0.0856 &  0.1795 & 0.0546 \\
+\hline\hline
+\end{tabular}
+\end{table*}
+
+\begin{table*}[h!]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\caption{PCA loadings at $\tau = 0.60$, PC5--8 (continued from
+Table~\ref{tab:pca_tau060a}).
+PC5 isolates the \texttt{sy\_snum}--\texttt{sy\_pnum} anti-correlation
+($+0.436\pm 0.102$ vs.\ $-0.759\pm 0.074$ for SWRF).
+PC6 carries the age--metallicity residual (both \texttt{st\_age} and
+\texttt{st\_met\_FeH} loading negatively), distinct from the primary
+age--metallicity relation on PC2.}
+\label{tab:pca_tau060b}
+\begin{tabular}{lrrrrr}
+\hline\hline
+\textbf{Feature} & \textbf{CC} & \textbf{SWRF} & \textbf{$\pm$std} & \textbf{MICE} & \textbf{$\pm$std} \\
+\hline
+\multicolumn{6}{l}{\cellcolor{gray!10}\textbf{PC~5} \textemdash\ CC: $\lambda = 0.8206$ (10.2\%); SWRF: $0.9733 \pm 0.0070$ (12.2\%); MICE: $0.9106 \pm 0.0199$ (11.4\%)} \\
+\hline
+\texttt{sy\_snum}     &  0.4162 &  0.4364 & 0.1019 &  0.6142 & 0.0698 \\
+\texttt{sy\_pnum}     &  0.6011 & $-0.7591$ & 0.0735 & $-0.3494$ & 0.0979 \\
+\texttt{st\_teff}     &  0.0765 &  0.3642 & 0.0944 &  0.5628 & 0.0486 \\
+\texttt{st\_rad}      &  0.0469 & $-0.0843$ & 0.0321 & $-0.0754$ & 0.0338 \\
+\texttt{st\_mass}     &  0.1381 &  0.0596 & 0.0282 &  0.1886 & 0.0523 \\
+\texttt{st\_logg}     & $-0.1373$ &  0.0615 & 0.0118 &  0.1082 & 0.0245 \\
+\texttt{st\_age}      &  0.4317 &  0.0979 & 0.0711 &  0.1151 & 0.0562 \\
+\texttt{st\_met\_FeH} &  0.4829 & $-0.2099$ & 0.0652 & $-0.3043$ & 0.0570 \\
+\hline
+\multicolumn{6}{l}{\cellcolor{gray!10}\textbf{PC~6} \textemdash\ CC: $\lambda = 0.7534$ (9.4\%); SWRF: $0.7841 \pm 0.0136$ (9.8\%); MICE: $0.6818 \pm 0.0308$ (8.5\%)} \\
+\hline
+\texttt{sy\_snum}     &  0.0289 & $-0.2327$ & 0.0357 & $-0.2317$ & 0.0360 \\
+\texttt{sy\_pnum}     &  0.1214 &  0.0128 & 0.0426 & $-0.0778$ & 0.0410 \\
+\texttt{st\_teff}     & $-0.4693$ &  0.1157 & 0.0707 &  0.0694 & 0.0668 \\
+\texttt{st\_rad}      &  0.1767 &  0.0419 & 0.0390 & $-0.1007$ & 0.0519 \\
+\texttt{st\_mass}     & $-0.1389$ & $-0.0654$ & 0.0580 & $-0.1959$ & 0.0983 \\
+\texttt{st\_logg}     &  0.0252 &  0.1321 & 0.0202 &  0.0142 & 0.0335 \\
+\texttt{st\_age}      & $-0.6640$ & $-0.6957$ & 0.0337 & $-0.7057$ & 0.0192 \\
+\texttt{st\_met\_FeH} &  0.5216 & $-0.6411$ & 0.0284 & $-0.6067$ & 0.0391 \\
+\hline
+\multicolumn{6}{l}{\cellcolor{gray!10}\textbf{PC~7} \textemdash\ CC: $\lambda = 0.1603$ (2.0\%); SWRF: $0.5384 \pm 0.0275$ (6.7\%); MICE: $0.5371 \pm 0.0371$ (6.7\%)} \\
+\hline
+\texttt{sy\_snum}     & $-0.0106$ & $-0.0789$ & 0.0303 & $-0.1302$ & 0.0370 \\
+\texttt{sy\_pnum}     &  0.0006 & $-0.0171$ & 0.0111 & $-0.0694$ & 0.0154 \\
+\texttt{st\_teff}     &  0.4381 & $-0.3563$ & 0.0332 & $-0.3680$ & 0.0371 \\
+\texttt{st\_rad}      &  0.6864 & $-0.3199$ & 0.0278 & $-0.3186$ & 0.0446 \\
+\texttt{st\_mass}     & $-0.2890$ &  0.7986 & 0.0070 &  0.7805 & 0.0250 \\
+\texttt{st\_logg}     &  0.4964 &  0.2353 & 0.0224 &  0.2903 & 0.0360 \\
+\texttt{st\_age}      &  0.0161 &  0.1223 & 0.0353 &  0.0027 & 0.0714 \\
+\texttt{st\_met\_FeH} &  0.0816 & $-0.2234$ & 0.0450 & $-0.1811$ & 0.0681 \\
+\hline
+\multicolumn{6}{l}{\cellcolor{gray!10}\textbf{PC~8} \textemdash\ CC: $\lambda = 0.0584$ (0.7\%); SWRF: $0.2499 \pm 0.0042$ (3.1\%); MICE: $0.2796 \pm 0.0085$ (3.5\%)} \\
+\hline
+\texttt{sy\_snum}     & $-0.0090$ & $-0.0376$ & 0.0065 &  0.1154 & 0.0186 \\
+\texttt{sy\_pnum}     & $-0.0026$ & $-0.0131$ & 0.0031 &  0.0653 & 0.0181 \\
+\texttt{st\_teff}     & $-0.3931$ &  0.0727 & 0.0232 & $-0.0822$ & 0.0333 \\
+\texttt{st\_rad}      &  0.1528 &  0.6667 & 0.0071 & $-0.6606$ & 0.0109 \\
+\texttt{st\_mass}     &  0.7011 &  0.1006 & 0.0209 & $-0.0314$ & 0.0434 \\
+\texttt{st\_logg}     &  0.5547 &  0.7191 & 0.0054 & $-0.7210$ & 0.0113 \\
+\texttt{st\_age}      &  0.1200 &  0.0919 & 0.0061 &  0.0968 & 0.0245 \\
+\texttt{st\_met\_FeH} & $-0.0916$ &  0.1088 & 0.0105 & $-0.0670$ & 0.0226 \\
+\hline\hline
+\end{tabular}
+\end{table*}
+
+\subsection*{$\tau = 0.70$}
+
+\begin{table*}[h!]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\caption{PCA loadings at $\tau = 0.70$, PC1--5 ($P = 9$ features:
+\texttt{sy\_snum}, \texttt{sy\_pnum}, \texttt{st\_teff}, \texttt{st\_rad},
+\texttt{st\_mass}, \texttt{st\_logg}, \texttt{st\_age}, \texttt{st\_dens},
+\texttt{st\_met\_FeH}).
+CC uses $N = 583$ complete-case rows; SWRF and MICE use $N = 5008$.
+Continued in Table~\ref{tab:pca_tau070b}.}
+\label{tab:pca_tau070a}
+\begin{tabular}{lrrrrr}
+\hline\hline
+\textbf{Feature} & \textbf{CC} & \textbf{SWRF} & \textbf{$\pm$std} & \textbf{MICE} & \textbf{$\pm$std} \\
+\hline
+\multicolumn{6}{l}{\cellcolor{gray!10}\textbf{PC~1} \textemdash\ CC: $\lambda = 4.0146$ (44.5\%); SWRF: $2.2486 \pm 0.0332$ (25.0\%); MICE: $2.2235 \pm 0.0591$ (24.7\%)} \\
+\hline
+\texttt{sy\_snum}     & $-0.0421$ & $-0.0732$ & 0.0103 & $-0.1593$ & 0.0183 \\
+\texttt{sy\_pnum}     & $-0.1036$ & $-0.0745$ & 0.0057 & $-0.0771$ & 0.0118 \\
+\texttt{st\_teff}     &  0.4388 &  0.0492 & 0.0488 &  0.1068 & 0.0363 \\
+\texttt{st\_rad}      &  0.4173 &  0.5131 & 0.0107 &  0.4916 & 0.0182 \\
+\texttt{st\_mass}     &  0.4818 &  0.4804 & 0.0090 &  0.4932 & 0.0133 \\
+\texttt{st\_logg}     & $-0.4587$ & $-0.5946$ & 0.0050 & $-0.5945$ & 0.0099 \\
+\texttt{st\_age}      & $-0.1634$ & $-0.1395$ & 0.0135 & $-0.1724$ & 0.0251 \\
+\texttt{st\_dens}     & $-0.3671$ & $-0.3290$ & 0.0093 & $-0.2641$ & 0.0821 \\
+\texttt{st\_met\_FeH} &  0.1299 &  0.0917 & 0.0154 &  0.0980 & 0.0313 \\
+\hline
+\multicolumn{6}{l}{\cellcolor{gray!10}\textbf{PC~2} \textemdash\ CC: $\lambda = 1.1537$ (12.8\%); SWRF: $1.3146 \pm 0.0382$ (14.6\%); MICE: $1.3680 \pm 0.0268$ (15.2\%)} \\
+\hline
+\texttt{sy\_snum}     &  0.4942 &  0.1076 & 0.0772 & $-0.2944$ & 0.3040 \\
+\texttt{sy\_pnum}     &  0.2363 &  0.0067 & 0.0267 &  0.0154 & 0.0547 \\
+\texttt{st\_teff}     &  0.1891 &  0.4804 & 0.1583 & $-0.2732$ & 0.1526 \\
+\texttt{st\_rad}      & $-0.0552$ & $-0.1511$ & 0.1536 &  0.0712 & 0.2166 \\
+\texttt{st\_mass}     &  0.0936 &  0.2460 & 0.0385 & $-0.1389$ & 0.0876 \\
+\texttt{st\_logg}     &  0.1009 &  0.1314 & 0.0727 & $-0.0798$ & 0.0649 \\
+\texttt{st\_age}      & $-0.5895$ & $-0.4910$ & 0.1074 &  0.4953 & 0.1320 \\
+\texttt{st\_dens}     &  0.1111 &  0.2534 & 0.2262 & $-0.2878$ & 0.3838 \\
+\texttt{st\_met\_FeH} & $-0.5313$ &  0.4361 & 0.2316 & $-0.3313$ & 0.2579 \\
+\hline
+\multicolumn{6}{l}{\cellcolor{gray!10}\textbf{PC~3} \textemdash\ CC: $\lambda = 1.0989$ (12.2\%); SWRF: $1.1850 \pm 0.0525$ (13.2\%); MICE: $1.2799 \pm 0.0261$ (14.2\%)} \\
+\hline
+\texttt{sy\_snum}     &  0.5564 & $-0.3113$ & 0.2425 &  0.3568 & 0.1934 \\
+\texttt{sy\_pnum}     & $-0.7382$ & $-0.0119$ & 0.0457 & $-0.0652$ & 0.0554 \\
+\texttt{st\_teff}     & $-0.0709$ & $-0.2974$ & 0.1839 &  0.0282 & 0.1616 \\
+\texttt{st\_rad}      & $-0.0334$ & $-0.2985$ & 0.0450 &  0.3294 & 0.1533 \\
+\texttt{st\_mass}     &  0.0087 & $-0.0295$ & 0.1094 &  0.0256 & 0.0869 \\
+\texttt{st\_logg}     &  0.0594 &  0.0963 & 0.0721 & $-0.0679$ & 0.0970 \\
+\texttt{st\_age}      & $-0.1103$ & $-0.1019$ & 0.3167 &  0.1321 & 0.3561 \\
+\texttt{st\_dens}     &  0.1244 & $-0.4682$ & 0.1387 &  0.4105 & 0.1699 \\
+\texttt{st\_met\_FeH} &  0.3287 &  0.4962 & 0.1768 & $-0.4382$ & 0.3910 \\
+\hline
+\multicolumn{6}{l}{\cellcolor{gray!10}\textbf{PC~4} \textemdash\ CC: $\lambda = 0.9416$ (10.4\%); SWRF: $1.0302 \pm 0.0116$ (11.4\%); MICE: $1.0531 \pm 0.0205$ (11.7\%)} \\
+\hline
+\texttt{sy\_snum}     &  0.4042 & $-0.6309$ & 0.2848 & $-0.3629$ & 0.1063 \\
+\texttt{sy\_pnum}     & $-0.0742$ & $-0.1070$ & 0.3485 & $-0.0493$ & 0.2406 \\
+\texttt{st\_teff}     & $-0.0301$ &  0.5076 & 0.1906 &  0.7983 & 0.0654 \\
+\texttt{st\_rad}      &  0.2025 & $-0.1235$ & 0.0370 & $-0.1800$ & 0.0572 \\
+\texttt{st\_mass}     & $-0.0860$ &  0.0471 & 0.0715 &  0.1181 & 0.0471 \\
+\texttt{st\_logg}     & $-0.2252$ &  0.0021 & 0.0185 &  0.0624 & 0.0297 \\
+\texttt{st\_age}      &  0.6667 &  0.2600 & 0.0761 &  0.2334 & 0.0887 \\
+\texttt{st\_dens}     & $-0.1420$ &  0.0047 & 0.0583 &  0.1216 & 0.0702 \\
+\texttt{st\_met\_FeH} & $-0.5162$ & $-0.0451$ & 0.1294 & $-0.1336$ & 0.0902 \\
+\hline
+\multicolumn{6}{l}{\cellcolor{gray!10}\textbf{PC~5} \textemdash\ CC: $\lambda = 0.7843$ (8.7\%); SWRF: $0.9911 \pm 0.0051$ (11.0\%); MICE: $1.0007 \pm 0.0047$ (11.1\%)} \\
+\hline
+\texttt{sy\_snum}     & $-0.5204$ & $-0.0904$ & 0.2260 &  0.0620 & 0.1088 \\
+\texttt{sy\_pnum}     & $-0.5663$ &  0.9150 & 0.1208 &  0.9448 & 0.0620 \\
+\texttt{st\_teff}     &  0.0104 &  0.0377 & 0.2390 &  0.0750 & 0.2058 \\
+\texttt{st\_rad}      &  0.1387 & $-0.0129$ & 0.0260 &  0.0278 & 0.0405 \\
+\texttt{st\_mass}     & $-0.0239$ &  0.0650 & 0.0377 &  0.1201 & 0.0348 \\
+\texttt{st\_logg}     & $-0.0412$ & $-0.0319$ & 0.0095 &  0.0099 & 0.0232 \\
+\texttt{st\_age}      & $-0.1531$ &  0.0778 & 0.0974 & $-0.0288$ & 0.0623 \\
+\texttt{st\_dens}     &  0.2909 & $-0.0947$ & 0.0685 & $-0.0648$ & 0.0444 \\
+\texttt{st\_met\_FeH} & $-0.5281$ &  0.0462 & 0.0721 & $-0.1043$ & 0.0801 \\
+\hline\hline
+\end{tabular}
+\end{table*}
+
+\begin{table*}[h!]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\caption{PCA loadings at $\tau = 0.70$, PC6--9 (continued from
+Table~\ref{tab:pca_tau070a}).}
+\label{tab:pca_tau070b}
+\begin{tabular}{lrrrrr}
+\hline\hline
+\textbf{Feature} & \textbf{CC} & \textbf{SWRF} & \textbf{$\pm$std} & \textbf{MICE} & \textbf{$\pm$std} \\
+\hline
+\multicolumn{6}{l}{\cellcolor{gray!10}\textbf{PC~6} \textemdash\ CC: $\lambda = 0.6417$ (7.1\%); SWRF: $0.8620 \pm 0.0264$ (9.6\%); MICE: $0.7334 \pm 0.0300$ (8.1\%)} \\
+\hline
+\texttt{sy\_snum}     &  0.0993 & $-0.5160$ & 0.1219 &  0.6239 & 0.0472 \\
+\texttt{sy\_pnum}     &  0.2415 &  0.1253 & 0.0572 & $-0.0949$ & 0.0593 \\
+\texttt{st\_teff}     & $-0.3310$ & $-0.2588$ & 0.1030 &  0.1354 & 0.0675 \\
+\texttt{st\_rad}      &  0.5747 &  0.2843 & 0.0290 & $-0.2300$ & 0.0541 \\
+\texttt{st\_mass}     & $-0.0504$ & $-0.2325$ & 0.0708 &  0.3449 & 0.0513 \\
+\texttt{st\_logg}     & $-0.3135$ & $-0.0005$ & 0.0139 &  0.0250 & 0.0418 \\
+\texttt{st\_age}      & $-0.0790$ & $-0.5569$ & 0.0977 &  0.4345 & 0.1426 \\
+\texttt{st\_dens}     &  0.5977 &  0.3568 & 0.0708 & $-0.3794$ & 0.0797 \\
+\texttt{st\_met\_FeH} &  0.1665 & $-0.1728$ & 0.0687 &  0.1070 & 0.1719 \\
+\hline
+\multicolumn{6}{l}{\cellcolor{gray!10}\textbf{PC~7} \textemdash\ CC: $\lambda = 0.3111$ (3.5\%); SWRF: $0.6843 \pm 0.0136$ (7.6\%); MICE: $0.6211 \pm 0.0341$ (6.9\%)} \\
+\hline
+\texttt{sy\_snum}     & $-0.0159$ &  0.0068 & 0.0323 & $-0.0780$ & 0.1299 \\
+\texttt{sy\_pnum}     & $-0.0622$ &  0.0186 & 0.0204 &  0.1157 & 0.0378 \\
+\texttt{st\_teff}     & $-0.5741$ & $-0.0812$ & 0.0768 & $-0.0435$ & 0.0748 \\
+\texttt{st\_rad}      &  0.2306 &  0.3297 & 0.0450 &  0.3131 & 0.0991 \\
+\texttt{st\_mass}     & $-0.3287$ & $-0.2469$ & 0.1284 & $-0.0602$ & 0.1801 \\
+\texttt{st\_logg}     & $-0.0805$ & $-0.1527$ & 0.0297 & $-0.0098$ & 0.0703 \\
+\texttt{st\_age}      & $-0.3531$ &  0.4149 & 0.0839 &  0.5244 & 0.1119 \\
+\texttt{st\_dens}     & $-0.6064$ &  0.4260 & 0.0514 &  0.3470 & 0.1269 \\
+\texttt{st\_met\_FeH} & $-0.0789$ &  0.6428 & 0.0190 &  0.6244 & 0.0383 \\
+\hline
+\multicolumn{6}{l}{\cellcolor{gray!10}\textbf{PC~8} \textemdash\ CC: $\lambda = 0.0443$ (0.5\%); SWRF: $0.4922 \pm 0.0262$ (5.5\%); MICE: $0.5090 \pm 0.0273$ (5.7\%)} \\
+\hline
+\texttt{sy\_snum}     & $-0.0033$ &  0.1429 & 0.0224 &  0.2670 & 0.0486 \\
+\texttt{sy\_pnum}     &  0.0038 &  0.0170 & 0.0102 &  0.0411 & 0.0267 \\
+\texttt{st\_teff}     &  0.0534 &  0.4016 & 0.0565 &  0.3476 & 0.0406 \\
+\texttt{st\_rad}      &  0.5767 &  0.0520 & 0.0944 &  0.1175 & 0.0898 \\
+\texttt{st\_mass}     &  0.1679 & $-0.7378$ & 0.0596 & $-0.7300$ & 0.0419 \\
+\texttt{st\_logg}     &  0.7863 & $-0.3069$ & 0.0290 & $-0.3837$ & 0.0271 \\
+\texttt{st\_age}      &  0.1023 & $-0.2038$ & 0.0256 & $-0.0253$ & 0.0905 \\
+\texttt{st\_dens}     & $-0.0872$ & $-0.3312$ & 0.0769 & $-0.2566$ & 0.0895 \\
+\texttt{st\_met\_FeH} &  0.0050 &  0.0321 & 0.0579 &  0.0917 & 0.0991 \\
+\hline
+\multicolumn{6}{l}{\cellcolor{gray!10}\textbf{PC~9} \textemdash\ CC: $\lambda = 0.0254$ (0.3\%); SWRF: $0.1939 \pm 0.0075$ (2.2\%); MICE: $0.2132 \pm 0.0196$ (2.4\%)} \\
+\hline
+\texttt{sy\_snum}     &  0.0105 & $-0.0054$ & 0.0082 & $-0.0176$ & 0.0113 \\
+\texttt{sy\_pnum}     & $-0.0069$ &  0.0115 & 0.0046 &  0.0601 & 0.0132 \\
+\texttt{st\_teff}     &  0.5690 & $-0.1583$ & 0.0425 & $-0.1725$ & 0.0260 \\
+\texttt{st\_rad}      &  0.2134 & $-0.6175$ & 0.0070 & $-0.5994$ & 0.0192 \\
+\texttt{st\_mass}     & $-0.7825$ &  0.0222 & 0.0282 &  0.0427 & 0.0283 \\
+\texttt{st\_logg}     & $-0.0210$ & $-0.6996$ & 0.0161 & $-0.6803$ & 0.0211 \\
+\texttt{st\_age}      & $-0.0656$ & $-0.0285$ & 0.0074 &  0.0910 & 0.0279 \\
+\texttt{st\_dens}     & $-0.0071$ &  0.3114 & 0.0235 &  0.3606 & 0.0200 \\
+\texttt{st\_met\_FeH} &  0.1165 & $-0.0490$ & 0.0087 & $-0.0028$ & 0.0279 \\
+\hline\hline
+\end{tabular}
+\end{table*}
+
+\subsection*{$\tau = 0.80$}
+
+\begin{table*}[h!]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\caption{PCA loadings at $\tau = 0.80$, PC1--5 ($P = 10$ features:
+\texttt{sy\_snum}, \texttt{sy\_pnum}, \texttt{st\_teff}, \texttt{st\_rad},
+\texttt{st\_mass}, \texttt{st\_lum}, \texttt{st\_logg}, \texttt{st\_age},
+\texttt{st\_dens}, \texttt{st\_met\_FeH}).
+CC uses $N = 443$ complete-case rows; SWRF and MICE use $N = 5008$.
+The CC PC1 eigenvalue ($\lambda = 5.2163$, $52.0\%$) is inflated by Malmquist
+selection; imputed eigenvalues are $3.0029\pm 0.0523$ (SWRF) and
+$2.8831\pm 0.0387$ (MICE).  Continued in Table~\ref{tab:pca_tau080b}.}
+\label{tab:pca_tau080a}
+\begin{tabular}{lrrrrr}
+\hline\hline
+\textbf{Feature} & \textbf{CC} & \textbf{SWRF} & \textbf{$\pm$std} & \textbf{MICE} & \textbf{$\pm$std} \\
+\hline
+\multicolumn{6}{l}{\cellcolor{gray!10}\textbf{PC~1} \textemdash\ CC: $\lambda = 5.2163$ (52.0\%); SWRF: $3.0029 \pm 0.0523$ (30.0\%); MICE: $2.8831 \pm 0.0387$ (28.8\%)} \\
+\hline
+\texttt{sy\_snum}     & $-0.0332$ & $-0.0731$ & 0.0050 & $-0.0494$ & 0.0096 \\
+\texttt{sy\_pnum}     & $-0.0802$ & $-0.0484$ & 0.0057 & $-0.0428$ & 0.0050 \\
+\texttt{st\_teff}     &  0.4024 &  0.1599 & 0.0342 &  0.2154 & 0.0097 \\
+\texttt{st\_rad}      &  0.3926 &  0.3869 & 0.0092 &  0.3730 & 0.0106 \\
+\texttt{st\_mass}     &  0.4277 &  0.4178 & 0.0140 &  0.4589 & 0.0037 \\
+\texttt{st\_lum}      &  0.4314 &  0.5217 & 0.0048 &  0.5482 & 0.0027 \\
+\texttt{st\_logg}     & $-0.4105$ & $-0.5052$ & 0.0075 & $-0.5096$ & 0.0060 \\
+\texttt{st\_age}      & $-0.1312$ & $-0.0833$ & 0.0062 & $-0.0984$ & 0.0227 \\
+\texttt{st\_dens}     & $-0.3256$ & $-0.3123$ & 0.0108 & $-0.1317$ & 0.0489 \\
+\texttt{st\_met\_FeH} &  0.1253 &  0.0947 & 0.0081 &  0.0961 & 0.0143 \\
+\hline
+\multicolumn{6}{l}{\cellcolor{gray!10}\textbf{PC~2} \textemdash\ CC: $\lambda = 1.1760$ (11.7\%); SWRF: $1.2794 \pm 0.0235$ (12.8\%); MICE: $1.5752 \pm 0.0423$ (15.7\%)} \\
+\hline
+\texttt{sy\_snum}     &  0.2674 &  0.0084 & 0.0853 &  0.1594 & 0.0377 \\
+\texttt{sy\_pnum}     &  0.4380 &  0.0313 & 0.0413 & $-0.0279$ & 0.0170 \\
+\texttt{st\_teff}     &  0.1672 &  0.2264 & 0.2621 & $-0.1629$ & 0.0444 \\
+\texttt{st\_rad}      & $-0.0133$ & $-0.3509$ & 0.0628 &  0.4886 & 0.0197 \\
+\texttt{st\_mass}     &  0.0733 &  0.1777 & 0.0586 & $-0.0521$ & 0.0217 \\
+\texttt{st\_lum}      &  0.0318 &  0.0456 & 0.0417 & $-0.1415$ & 0.0287 \\
+\texttt{st\_logg}     &  0.0697 &  0.2269 & 0.0487 & $-0.2034$ & 0.0224 \\
+\texttt{st\_age}      & $-0.5754$ & $-0.4909$ & 0.0792 &  0.1839 & 0.0616 \\
+\texttt{st\_dens}     &  0.1089 & $-0.0386$ & 0.1397 &  0.5783 & 0.0376 \\
+\texttt{st\_met\_FeH} & $-0.5953$ &  0.6240 & 0.0629 & $-0.5146$ & 0.0393 \\
+\hline
+\multicolumn{6}{l}{\cellcolor{gray!10}\textbf{PC~3} \textemdash\ CC: $\lambda = 1.0934$ (10.9\%); SWRF: $1.1460 \pm 0.0324$ (11.5\%); MICE: $1.2554 \pm 0.0237$ (12.6\%)} \\
+\hline
+\texttt{sy\_snum}     &  0.7656 &  0.4707 & 0.1518 &  0.4939 & 0.0490 \\
+\texttt{sy\_pnum}     & $-0.6282$ &  0.0100 & 0.0849 & $-0.0576$ & 0.0667 \\
+\texttt{st\_teff}     & $-0.0057$ &  0.2483 & 0.3530 &  0.0455 & 0.1021 \\
+\texttt{st\_rad}      &  0.0287 &  0.2382 & 0.1486 &  0.0699 & 0.0451 \\
+\texttt{st\_mass}     &  0.0155 &  0.1608 & 0.0386 &  0.1143 & 0.0223 \\
+\texttt{st\_lum}      & $-0.0224$ & $-0.0414$ & 0.0854 & $-0.1232$ & 0.0223 \\
+\texttt{st\_logg}     &  0.0014 & $-0.0205$ & 0.0763 &  0.1031 & 0.0284 \\
+\texttt{st\_age}      & $-0.0696$ & $-0.2967$ & 0.1967 & $-0.6903$ & 0.0343 \\
+\texttt{st\_dens}     &  0.1085 &  0.4900 & 0.0925 &  0.3241 & 0.0612 \\
+\texttt{st\_met\_FeH} & $-0.0325$ & $-0.2067$ & 0.2233 &  0.3134 & 0.0635 \\
+\hline
+\multicolumn{6}{l}{\cellcolor{gray!10}\textbf{PC~4} \textemdash\ CC: $\lambda = 0.9201$ (9.2\%); SWRF: $1.0755 \pm 0.0207$ (10.8\%); MICE: $1.1018 \pm 0.0193$ (11.0\%)} \\
+\hline
+\texttt{sy\_snum}     &  0.2721 & $-0.3046$ & 0.3043 &  0.2321 & 0.1312 \\
+\texttt{sy\_pnum}     &  0.2258 &  0.1243 & 0.2480 &  0.3790 & 0.0869 \\
+\texttt{st\_teff}     &  0.0215 &  0.4301 & 0.4863 &  0.7274 & 0.0577 \\
+\texttt{st\_rad}      &  0.0431 & $-0.2361$ & 0.1394 & $-0.2304$ & 0.0425 \\
+\texttt{st\_mass}     & $-0.0883$ & $-0.0229$ & 0.0823 &  0.0753 & 0.0267 \\
+\texttt{st\_lum}      &  0.1036 &  0.1420 & 0.1109 &  0.1315 & 0.0278 \\
+\texttt{st\_logg}     & $-0.1557$ &  0.0848 & 0.0751 &  0.1788 & 0.0251 \\
+\texttt{st\_age}      &  0.7268 &  0.3012 & 0.2699 &  0.0969 & 0.0730 \\
+\texttt{st\_dens}     & $-0.2651$ & $-0.0803$ & 0.1547 &  0.1376 & 0.0464 \\
+\texttt{st\_met\_FeH} & $-0.4810$ & $-0.0760$ & 0.2088 & $-0.3129$ & 0.0616 \\
+\hline
+\multicolumn{6}{l}{\cellcolor{gray!10}\textbf{PC~5} \textemdash\ CC: $\lambda = 0.7620$ (7.6\%); SWRF: $0.9931 \pm 0.0093$ (9.9\%); MICE: $0.9861 \pm 0.0093$ (9.9\%)} \\
+\hline
+\texttt{sy\_snum}     & $-0.5162$ &  0.1808 & 0.1122 &  0.1147 & 0.1294 \\
+\texttt{sy\_pnum}     & $-0.5730$ &  0.9265 & 0.0425 &  0.8783 & 0.0444 \\
+\texttt{st\_teff}     &  0.0736 & $-0.1765$ & 0.1446 & $-0.3623$ & 0.0787 \\
+\texttt{st\_rad}      &  0.0472 &  0.0233 & 0.0480 &  0.0956 & 0.0295 \\
+\texttt{st\_mass}     & $-0.0216$ &  0.0395 & 0.0353 &  0.0235 & 0.0227 \\
+\texttt{st\_lum}      &  0.0218 &  0.0019 & 0.0386 & $-0.0284$ & 0.0122 \\
+\texttt{st\_logg}     & $-0.0277$ & $-0.0336$ & 0.0271 & $-0.1160$ & 0.0178 \\
+\texttt{st\_age}      &  0.0002 &  0.0168 & 0.0969 & $-0.0550$ & 0.0402 \\
+\texttt{st\_dens}     &  0.1408 & $-0.1309$ & 0.0462 & $-0.1563$ & 0.0332 \\
+\texttt{st\_met\_FeH} & $-0.6132$ &  0.0773 & 0.0631 &  0.0547 & 0.0593 \\
+\hline\hline
+\end{tabular}
+\end{table*}
+
+\begin{table*}[h!]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\caption{PCA loadings at $\tau = 0.80$, PC6--10 (continued from
+Table~\ref{tab:pca_tau080a}).}
+\label{tab:pca_tau080b}
+\begin{tabular}{lrrrrr}
+\hline\hline
+\textbf{Feature} & \textbf{CC} & \textbf{SWRF} & \textbf{$\pm$std} & \textbf{MICE} & \textbf{$\pm$std} \\
+\hline
+\multicolumn{6}{l}{\cellcolor{gray!10}\textbf{PC~6} \textemdash\ CC: $\lambda = 0.5375$ (5.4\%); SWRF: $0.9059 \pm 0.0111$ (9.1\%); MICE: $0.8785 \pm 0.0200$ (8.8\%)} \\
+\hline
+\texttt{sy\_snum}     &  0.0215 & $-0.7049$ & 0.0497 & $-0.7669$ & 0.0279 \\
+\texttt{sy\_pnum}     &  0.1622 &  0.2275 & 0.0679 &  0.2276 & 0.0891 \\
+\texttt{st\_teff}     & $-0.1784$ &  0.0313 & 0.1692 &  0.2080 & 0.0872 \\
+\texttt{st\_rad}      &  0.5255 &  0.2604 & 0.0614 &  0.1449 & 0.0393 \\
+\texttt{st\_mass}     &  0.0287 & $-0.0616$ & 0.0427 & $-0.0894$ & 0.0286 \\
+\texttt{st\_lum}      & $-0.0534$ & $-0.0903$ & 0.0454 & $-0.0725$ & 0.0122 \\
+\texttt{st\_logg}     & $-0.3418$ & $-0.0335$ & 0.0346 &  0.0784 & 0.0389 \\
+\texttt{st\_age}      &  0.1367 & $-0.4114$ & 0.0649 & $-0.3091$ & 0.0474 \\
+\texttt{st\_dens}     &  0.7248 &  0.3625 & 0.0626 &  0.3753 & 0.0372 \\
+\texttt{st\_met\_FeH} &  0.0283 & $-0.1374$ & 0.0500 &  0.1267 & 0.0504 \\
+\hline
+\multicolumn{6}{l}{\cellcolor{gray!10}\textbf{PC~7} \textemdash\ CC: $\lambda = 0.2617$ (2.6\%); SWRF: $0.6885 \pm 0.0159$ (6.9\%); MICE: $0.5921 \pm 0.0160$ (5.9\%)} \\
+\hline
+\texttt{sy\_snum}     & $-0.0114$ & $-0.0191$ & 0.0452 &  0.1442 & 0.0412 \\
+\texttt{sy\_pnum}     & $-0.0376$ &  0.0066 & 0.0243 &  0.0749 & 0.0353 \\
+\texttt{st\_teff}     & $-0.6160$ &  0.0194 & 0.0674 &  0.1514 & 0.0448 \\
+\texttt{st\_rad}      &  0.3760 &  0.2774 & 0.0443 &  0.1532 & 0.0280 \\
+\texttt{st\_mass}     & $-0.2526$ & $-0.0575$ & 0.0871 & $-0.1181$ & 0.0794 \\
+\texttt{st\_lum}      & $-0.1810$ & $-0.0267$ & 0.0367 & $-0.0142$ & 0.0241 \\
+\texttt{st\_logg}     & $-0.2484$ & $-0.1170$ & 0.0318 & $-0.0205$ & 0.0326 \\
+\texttt{st\_age}      & $-0.2847$ &  0.4873 & 0.0381 &  0.5629 & 0.0224 \\
+\texttt{st\_dens}     & $-0.4785$ &  0.4880 & 0.0486 &  0.3006 & 0.0300 \\
+\texttt{st\_met\_FeH} & $-0.0965$ &  0.6383 & 0.0298 &  0.7011 & 0.0144 \\
+\hline
+\multicolumn{6}{l}{\cellcolor{gray!10}\textbf{PC~8} \textemdash\ CC: $\lambda = 0.0339$ (0.3\%); SWRF: $0.5281 \pm 0.0318$ (5.3\%); MICE: $0.4744 \pm 0.0073$ (4.7\%)} \\
+\hline
+\texttt{sy\_snum}     & $-0.0070$ & $-0.1428$ & 0.0498 &  0.1144 & 0.0217 \\
+\texttt{sy\_pnum}     &  0.0066 & $-0.0200$ & 0.0159 & $-0.0046$ & 0.0131 \\
+\texttt{st\_teff}     & $-0.1493$ & $-0.2723$ & 0.0405 &  0.1606 & 0.0365 \\
+\texttt{st\_rad}      &  0.3908 & $-0.1244$ & 0.0581 &  0.0617 & 0.0513 \\
+\texttt{st\_mass}     &  0.6020 &  0.8390 & 0.0130 & $-0.8489$ & 0.0128 \\
+\texttt{st\_lum}      & $-0.2549$ & $-0.1067$ & 0.0576 &  0.2368 & 0.0284 \\
+\texttt{st\_logg}     &  0.6028 &  0.2682 & 0.0309 & $-0.3404$ & 0.0209 \\
+\texttt{st\_age}      &  0.1371 &  0.2051 & 0.0401 & $-0.1968$ & 0.0458 \\
+\texttt{st\_dens}     & $-0.1029$ &  0.1643 & 0.0595 & $-0.1207$ & 0.0273 \\
+\texttt{st\_met\_FeH} & $-0.0692$ & $-0.1102$ & 0.0786 & $-0.0077$ & 0.0613 \\
+\hline
+\multicolumn{6}{l}{\cellcolor{gray!10}\textbf{PC~9} \textemdash\ CC: $\lambda = 0.0135$ (0.1\%); SWRF: $0.2514 \pm 0.0210$ (2.5\%); MICE: $0.2152 \pm 0.0155$ (2.2\%)} \\
+\hline
+\texttt{sy\_snum}     &  0.0068 & $-0.0112$ & 0.0133 & $-0.0429$ & 0.0138 \\
+\texttt{sy\_pnum}     & $-0.0022$ & $-0.0096$ & 0.0083 &  0.0138 & 0.0065 \\
+\texttt{st\_teff}     &  0.0579 &  0.3072 & 0.0413 & $-0.2155$ & 0.0230 \\
+\texttt{st\_rad}      &  0.4013 &  0.5653 & 0.0300 & $-0.7042$ & 0.0154 \\
+\texttt{st\_mass}     & $-0.5035$ &  0.0886 & 0.0638 &  0.0726 & 0.0408 \\
+\texttt{st\_lum}      &  0.5643 & $-0.4848$ & 0.0724 &  0.1674 & 0.0293 \\
+\texttt{st\_logg}     &  0.5096 &  0.3751 & 0.0592 & $-0.4711$ & 0.0289 \\
+\texttt{st\_age}      & $-0.0141$ &  0.0486 & 0.0167 &  0.0076 & 0.0223 \\
+\texttt{st\_dens}     &  0.0259 & $-0.4206$ & 0.0271 &  0.4421 & 0.0097 \\
+\texttt{st\_met\_FeH} &  0.0549 &  0.0870 & 0.0183 &  0.0162 & 0.0140 \\
+\hline
+\multicolumn{6}{l}{\cellcolor{gray!10}\textbf{PC~10} \textemdash\ CC: $\lambda = 0.0081$ (0.1\%); SWRF: $0.1313 \pm 0.0122$ (1.3\%); MICE: $0.0402 \pm 0.0039$ (0.4\%)} \\
+\hline
+\texttt{sy\_snum}     & $-0.0008$ &  0.0253 & 0.0064 & $-0.0160$ & 0.0076 \\
+\texttt{sy\_pnum}     &  0.0006 & $-0.0084$ & 0.0056 & $-0.0064$ & 0.0050 \\
+\texttt{st\_teff}     & $-0.6060$ & $-0.1768$ & 0.0515 &  0.3093 & 0.0172 \\
+\texttt{st\_rad}      & $-0.3309$ &  0.2816 & 0.0548 & $-0.0338$ & 0.0209 \\
+\texttt{st\_mass}     &  0.3502 & $-0.1494$ & 0.0258 &  0.0962 & 0.0170 \\
+\texttt{st\_lum}      &  0.6182 &  0.6444 & 0.0453 & $-0.7432$ & 0.0081 \\
+\texttt{st\_logg}     & $-0.0090$ &  0.6609 & 0.0346 & $-0.5410$ & 0.0175 \\
+\texttt{st\_age}      & $-0.0054$ & $-0.0013$ & 0.0057 & $-0.0121$ & 0.0120 \\
+\texttt{st\_dens}     &  0.1214 &  0.0534 & 0.0519 & $-0.2138$ & 0.0163 \\
+\texttt{st\_met\_FeH} & $-0.0602$ & $-0.0174$ & 0.0082 &  0.0306 & 0.0090 \\
+\hline\hline
+\end{tabular}
+\end{table*}
