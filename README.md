@@ -94,4 +94,4 @@ If you use this code, please cite the *Astronomy and Computing* paper (in prepar
 
 ## AI use
 
-AI tools were used to assist with coding and with managing the repository's files. The research question, methods, tests and analysis are the author's own work.
+AI tools assisted with coding and repository file management. The authors developed the research question, methodology, experimental design, testing, interpretation, and analysis.
