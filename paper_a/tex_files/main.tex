@@ -666,12 +666,12 @@ MissForest, MICE and SWRF-Impute have the lowest RMSE throughout. Under MNAR and
 
 \begin{figure*}
   \centering
-  \includegraphics[width=\textwidth]{figures/validation_rmse.png}
+  \includegraphics[width=\textwidth]{../figures/validation_rmse.png}
   \caption{RMSE on masked cells, in standardized units, against the fraction of missing cells. Points are the mean over 30 mask realizations, and error bars the standard deviation. Under RSHM, RMSE is computed on the surviving rows.}
   \label{fig:results-rmse}
 \end{figure*}
 
-\input{tables/significance_rmse}
+\input{../tables/significance_rmse}
 
 \subsection{Eigenvalue Spectrum Distance}
 \label{subsec:results-eigl2}
@@ -685,12 +685,12 @@ Under RSHM, every method starts between 0.78 and 1.10 at $p_{\mathrm{miss}} = 0.
 
 \begin{figure*}
   \centering
-  \includegraphics[width=\textwidth]{figures/validation_eig_l2.png}
+  \includegraphics[width=\textwidth]{../figures/validation_eig_l2.png}
   \caption{EigL2, the log-$L^2$ distance between the eigenvalue spectrum of the full population and the pooled spectrum of the imputations, against the fraction of missing cells. Points are the mean over 30 mask realizations, and error bars the standard deviation. Under RSHM, the deleted rows are not imputed (\autoref{subsec:rshm-evaluation}).}
   \label{fig:results-eigl2}
 \end{figure*}
 
-\input{tables/significance_eig_l2}
+\input{../tables/significance_eig_l2}
 
 \subsection{IQR Coverage}
 \label{subsec:results-coverage}
@@ -700,12 +700,12 @@ The coverage of kNN$\times$KDE is above 0.5 at $p_{\mathrm{miss}} = 0.1$ under e
 
 \begin{figure*}
   \centering
-  \includegraphics[width=\textwidth]{figures/validation_iqr_coverage.png}
+  \includegraphics[width=\textwidth]{../figures/validation_iqr_coverage.png}
   \caption{IQR coverage, the fraction of masked true values inside the cell-wise interquartile range of the $K = 20$ imputations, against the fraction of missing cells. Only the stochastic methods are shown. The dashed line marks ideal coverage (0.5). Points are the mean over 30 mask realizations, and error bars the standard deviation. Under RSHM, coverage is computed on the surviving rows.}
   \label{fig:results-coverage}
 \end{figure*}
 
-\input{tables/significance_iqr_coverage}
+\input{../tables/significance_iqr_coverage}
 
 \subsection{Statistical Significance}
 \label{subsec:results-significance}
@@ -890,7 +890,7 @@ is the component of $\mathbf{s}$ that points back toward the population spectrum
 
 \begin{figure*}
   \centering
-  \includegraphics[width=0.95\textwidth]{figures/rshm_flattening.png}
+  \includegraphics[width=0.95\textwidth]{../figures/rshm_flattening.png}
   \caption{RSHM eigenvalue diagnostic, from one mask realization per fraction. (a) Correction $c$, the component of each method's imputation shift that points back toward the population spectrum, against the fraction of missing cells. The dashed line is the size of the deletion shift $|\mathbf{g}|$. A method offsets the deletion shift where its curve meets the line, and overshoots above it. (b) Per-eigenvalue deletion shift $\mathbf{g}$ and imputation shift $\mathbf{s}$ at $p_{\mathrm{miss}} = 0.3$.}
   \label{fig:rshm-flattening}
 \end{figure*}

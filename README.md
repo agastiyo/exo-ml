@@ -12,7 +12,7 @@ This repo holds the code and LaTeX for three papers:
 
 ## Repo layout
 
-Code that more than one paper uses lives in `src/`; code that only one paper uses lives in that paper's folder. Each paper folder also holds its `main.tex`, `ref.bib`, figures and tables. Run everything from the repo root.
+Code that more than one paper uses lives in `src/`; code that only one paper uses lives in that paper's folder. Each paper folder also holds its figures and tables, and a `tex_files/` folder with `main.tex` and `ref.bib`. Run everything from the repo root.
 
 ```
 data/                    raw/ (ignored), cleaned/ (STELLARHOSTS.csv, gaia_stars.csv, gaia_arrays/), unused/ (ignored)
@@ -23,7 +23,8 @@ src/                     shared code
     ├── clean_stellarhosts.py   Raw NASA archive export → one row per host
     └── clean_gaia.py           Raw Gaia DR3 → gaia_stars.csv (complete whole stars)
 paper_a/                 Paper A (Elsevier elsarticle; build with latexmk)
-├── main.tex  ref.bib  elsarticle-harv.bst  figures/  tables/  reviews/
+├── tex_files/          main.tex  ref.bib  elsarticle-harv.bst  (uses ../figures, ../tables)
+├── figures/  tables/  reviews/
 ├── run_validation.py    Entry point: mechanisms × repeats × missingness levels → scores → .npz
 ├── masks.py             mcar_mask, mar_mask, mnar_mask, rshm_mask
 ├── imputers.py          7 imputers + impute_all (standardization lives here)
@@ -35,13 +36,13 @@ paper_a/                 Paper A (Elsevier elsarticle; build with latexmk)
 ├── rshm_diagnostics.py  RSHM eigenvalue diagnostic (paper appendix)
 ├── results/             scores.csv (every repeat), summary.csv (mean ± std), config.json — the numbers behind the paper
 └── output/validation/<YYYYMMDD_HHMMSS>/   config.json, {MCAR,MAR,MNAR,RSHM}.npz (ignored)
-paper_b/                 Paper B: main.tex stub, ref.bib, README
-paper_c/                 Paper C: main.tex (skeleton), ref.bib, figures/, PCA scripts (stellarhost_PCA*.py, pca.py,
+paper_b/                 Paper B: tex_files/ (main.tex stub, ref.bib), README
+paper_c/                 Paper C: tex_files/ (main.tex skeleton, ref.bib), figures/, PCA scripts (stellarhost_PCA*.py, pca.py,
                          impute_visualizer.py, gaia_data_histograms.py), legacy/ (old combined preprint),
                          output/pca/ (ignored)
 ```
 
-LaTeX builds go to each paper's `build/` folder (ignored), e.g. `cd paper_a && latexmk -pdf -outdir=build main.tex`.
+LaTeX builds go to `tex_files/output/` (logs and aux) with the PDF copied to `tex_files/pdfs/`; both are ignored. From the command line: `latexmk -cd -pdf -outdir=output paper_a/tex_files/main.tex`.
 
 ## Interfaces
 
