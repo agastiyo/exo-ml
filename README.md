@@ -74,47 +74,24 @@ For MCAR, MAR and MNAR, `rows` is every row. RSHM deletes the least detectable r
 
 ## Reproduce Paper A
 
-One command runs every step below in order:
+Run either command from the repo root:
 
 ```bash
-python -m paper_a.reproduce_a                                                    # full run, ~7 h
-python -m paper_a.reproduce_a --from-run paper_a/output/validation/20261003_014315   # rebuild from the run of record, minutes
+python -m paper_a.reproduce_a
 ```
 
-Add `--prep` to rerun data cleaning and `--skip-rshm` to skip step 6. Afterwards `git status paper_a/` shows anything that differs from the committed numbers. The individual steps:
+The full pipeline, including the validation run (about 7 hours).
 
-Dependencies are pinned in `requirements.txt`: `conda create -n exo-ml python=3.13 && conda activate exo-ml && pip install -r requirements.txt`. Run everything from the repo root.
+```bash
+python -m paper_a.reproduce_a --from-run paper_a/output/validation/20261003_014315
+```
 
-1. Data preparation. Only needed if `data/cleaned/` is missing; the raw files go in `data/raw/`.
-   ```bash
-   python -m src.data_prep.clean_stellarhosts
-   python -m src.data_prep.clean_gaia
-   ```
-2. Validation. This takes hours: MICE and the SWRF forests dominate the run time.
-   ```bash
-   python -m paper_a.run_validation
-   ```
-   Settings (repeats, missingness levels, seed) are at the top of `paper_a/run_validation.py`. Imputer hyperparameters are at the top of `paper_a/imputers.py`. Both are recorded in each run's `config.json`.
-3. Plots.
-   ```bash
-   python -m paper_a.plot_validation paper_a/output/validation/<YYYYMMDD_HHMMSS> paper_a/figures
-   ```
-4. Export the scores to the tracked `paper_a/results/` folder.
-   ```bash
-   python -m paper_a.export_results paper_a/output/validation/<YYYYMMDD_HHMMSS>
-   ```
-   `scores.csv` has one row per mechanism, method, missingness level and repeat; `summary.csv` has the mean and standard deviation over repeats (as plotted).
-5. Significance tests (paired t-test of winner vs runner-up per cell, Holm–Bonferroni per metric).
-   ```bash
-   python -m paper_a.significance
-   ```
-   Writes `paper_a/results/significance.csv` and the paper's tables in `paper_a/tables/`.
-6. RSHM eigenvalue diagnostic (appendix). Runs on its own seed and takes a few minutes.
-   ```bash
-   python -m paper_a.rshm_diagnostics
-   ```
-   Writes `paper_a/results/rshm_flattening.csv` (one-pass deletion/imputation shift decomposition) and `paper_a/figures/rshm_flattening.png`. Steps can be run separately with `flattening` or `plot`.
+Rebuilds every figure, table and result from the run of record in a few minutes.
 
 ## Citing
 
 If you use this code, please cite the *Astronomy and Computing* paper (in preparation).
+
+## AI use
+
+AI tools were used to assist with coding and with managing the repository's files. The research question, methods, tests and analysis are the author's own work.
