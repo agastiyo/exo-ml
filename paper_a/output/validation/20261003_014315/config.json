@@ -1,0 +1,40 @@
+{
+  "n_stars": 500,
+  "pop_seed": 42,
+  "n_repeats": 30,
+  "props_missing": [
+    0.1,
+    0.2,
+    0.3,
+    0.4,
+    0.5,
+    0.6
+  ],
+  "seed": 10025734,
+  "methods": [
+    "Mean",
+    "Median",
+    "KNN",
+    "MissForest",
+    "MICE",
+    "kNNxKDE",
+    "SWRF-Impute"
+  ],
+  "metrics": [
+    "rmse",
+    "eig_l2",
+    "iqr_coverage"
+  ],
+  "n_draws": 20,
+  "n_knn": 5,
+  "n_rf_trees": 30,
+  "max_depth": 10,
+  "max_iter": 10,
+  "n_mice_chains": 5,
+  "kkde_h": 0.03,
+  "kkde_tau": 0.02,
+  "swrf_chains": 5,
+  "swrf_iters": 4,
+  "swrf_draws_per_iter": 3,
+  "swrf_burn_in": 8
+}

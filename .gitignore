@@ -1,6 +1,10 @@
 data/*
 !data/cleaned
-paper_*/output/
+paper_*/output/*
+
+# Keep Paper A validation runs npz, figs, config
+!paper_a/output/validation/
+
 paper_*/tex_files/output/
 paper_*/tex_files/pdfs/
 paper_c/legacy/archive/
