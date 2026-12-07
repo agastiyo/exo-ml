@@ -1,11 +1,10 @@
-paper/archive/
-paper/output/
 data/*
 !data/cleaned
-/output
+paper_*/output/
+paper_*/build/
+paper_c/legacy/archive/
 __pycache__
 .DS_Store
 .vscode
 .env
 /.claude
-/paper_b

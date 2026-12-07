@@ -5,7 +5,7 @@ from sklearn.experimental import enable_iterative_imputer
 from sklearn.impute import IterativeImputer, KNNImputer, SimpleImputer
 from statsmodels.imputation import mice as smm
 
-from src.knnxkde import KNNxKDE
+from paper_a.knnxkde import KNNxKDE
 from src.swrf import SWRF_Impute
 
 METHODS = ["Mean", "Median", "KNN", "MissForest", "MICE", "kNNxKDE", "SWRF-Impute"]

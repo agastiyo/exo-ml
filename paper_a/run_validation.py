@@ -8,18 +8,18 @@ from functools import partial
 import numpy as np
 from sklearn.exceptions import ConvergenceWarning
 
-from src import imputers
+from paper_a import imputers
 from src.data import catalog_missing_rates, get_bounds, make_synthetic_population
-from src.imputers import METHODS, impute_all
-from src.masks import mar_mask, mcar_mask, mnar_mask, rshm_mask
-from src.metrics import METRICS
+from paper_a.imputers import METHODS, impute_all
+from paper_a.masks import mar_mask, mcar_mask, mnar_mask, rshm_mask
+from paper_a.metrics import METRICS
 
 N_STARS       = 500
 POP_SEED      = 42
 N_REPEATS     = 30
 PROPS_MISSING = np.round(np.arange(0.1, 0.7, 0.1), 2)
 SEED          = 10025734
-OUTPUT_ROOT   = "output/validation"
+OUTPUT_ROOT   = "paper_a/output/validation"
 
 
 def build_mechanisms(feature_names, baseline):

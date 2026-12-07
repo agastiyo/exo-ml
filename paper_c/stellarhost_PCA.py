@@ -14,13 +14,13 @@ Workflow:
      (5 chains × 4 post-burn-in matrices = 20 imputations by default).
   6. Run PCA on each imputed matrix; Rubin-pool eigenvalues, eigenvectors, and
      explained-variance ratios across the ensemble.
-  7. Write a unified, human-readable report to output/pca/{tau}.txt.
+  7. Write a unified, human-readable report to paper_c/output/pca/{tau}.txt.
 
 Prerequisites:
   - `data/cleaned/STELLARHOSTS.csv` must be the output of the updated
     `src/data-scripts/stellarhost_data_clean.py` (numerical columns only).
-  - All τ-included features must be present in `BOUNDS.bounds` in
-    `paper_b/datamatrix.py`.
+  - All τ-included features must be present in `PHYSICAL_BOUNDS` in
+    `src/data.py`.
 """
 #%%
 import os
@@ -28,8 +28,8 @@ from datetime import date
 
 import numpy as np
 
-import paper_b.pca as PCA
-from paper_b.datamatrix import STELLARHOSTS, BOUNDS
+import paper_c.pca as PCA
+from src.data import PHYSICAL_BOUNDS, STELLARHOSTS, get_bounds
 from src.swrf     import SWRF_Impute
 
 # ---- Hyperparameters ----
@@ -128,15 +128,14 @@ n_complete      = int(np.isfinite(X).all(axis=1).sum())
 implied_dropped = int(round(rshm_implied * N / 2))
 
 # ---- Build bounds list (validate all features have registered bounds) ----
-bounds        = BOUNDS()
-unknown_feats = [f for f in features if f not in bounds.bounds]
+unknown_feats = [f for f in features if f not in PHYSICAL_BOUNDS]
 if unknown_feats:
     raise KeyError(
-        f"Features missing from BOUNDS.bounds: {unknown_feats}. "
+        f"Features missing from PHYSICAL_BOUNDS: {unknown_feats}. "
         f"Add them (or pass (None, None) for explicit no-bound) to "
-        f"paper_b/datamatrix.py:BOUNDS before running PCA."
+        f"src/data.py:PHYSICAL_BOUNDS before running PCA."
     )
-bounds_list = [bounds.bounds[f] for f in features]
+bounds_list = get_bounds(features)
 
 # ---- Assemble report ----
 out = []
@@ -226,7 +225,7 @@ out.append(f"\n{_rule(double=True)}\n")
 
 # ---- Write report ----
 report   = '\n'.join(out)
-out_dir  = "output/pca"
+out_dir  = "paper_c/output/pca"
 out_path = os.path.join(out_dir, f"{TAU:.2f}.txt")
 
 os.makedirs(out_dir, exist_ok=True)

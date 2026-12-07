@@ -24,7 +24,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.gridspec import GridSpec
 
-from paper_b.datamatrix import STELLARHOSTS, BOUNDS
+from src.data import PHYSICAL_BOUNDS, STELLARHOSTS, get_bounds
 from src.swrf     import SWRF_Impute
 
 #%%
@@ -52,14 +52,13 @@ print(f"features: {features}")
 
 #%%
 # ---- Build bounds_list with explicit per-feature lookup (same as PCA script) ----
-bounds       = BOUNDS()
-unknown_feat = [f for f in features if f not in bounds.bounds]
+unknown_feat = [f for f in features if f not in PHYSICAL_BOUNDS]
 if unknown_feat:
   raise KeyError(
-    f"Features missing from BOUNDS.bounds: {unknown_feat}. "
-    f"Add them (or pass (None, None) for explicit no-bound) to paper_b/datamatrix.py:BOUNDS."
+    f"Features missing from PHYSICAL_BOUNDS: {unknown_feat}. "
+    f"Add them (or pass (None, None) for explicit no-bound) to src/data.py:PHYSICAL_BOUNDS."
   )
-bounds_list  = [bounds.bounds[f] for f in features]
+bounds_list  = get_bounds(features)
 
 #%%
 # ---- Initial-distribution helper ----

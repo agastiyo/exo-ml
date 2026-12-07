@@ -6,14 +6,14 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from src import run_validation as rv
+from paper_a import run_validation as rv
 from src.data import catalog_missing_rates, get_bounds, make_synthetic_population
-from src.imputers import METHODS, impute_all
-from src.metrics import eig_log_l2, pca_eigenvalues
-from src.plot_validation import INK, MUTED, STYLE, _style_axis
+from paper_a.imputers import METHODS, impute_all
+from paper_a.metrics import eig_log_l2, pca_eigenvalues
+from paper_a.plot_validation import INK, MUTED, STYLE, _style_axis
 
-RESULTS_DIR      = "results"
-FIGURE_PATH      = "paper/figures/rshm_flattening.png"
+RESULTS_DIR      = "paper_a/results"
+FIGURE_PATH      = "paper_a/figures/rshm_flattening.png"
 EXAMPLE_PROP     = 0.3
 DIAGNOSTIC_SEED  = 20261004
 

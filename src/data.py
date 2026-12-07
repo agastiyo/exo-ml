@@ -17,7 +17,43 @@ PHYSICAL_BOUNDS = {
     "st_lum"     : (-4,   None),
     "st_logg"    : (None, 5.44),
     "st_age"     : (0,    13.787),
+    # Extra STELLARHOSTS columns that enter the real-catalog analyses at high τ
+    # (Papers B and C); none is in the synthetic population.
+    "st_met_MH"  : (None, None),   # alternate metallicity scales: no hard limit
+    "st_met_NH"  : (None, None),
+    "st_met_mH"  : (None, None),
+    "st_dens"    : (0,    None),   # g/cm³, definitionally positive
+    "st_vsin"    : (0,    None),   # km/s, non-negative
+    "st_rotp"    : (0,    None),   # days, strictly positive
+    "st_radv"    : (None, None),   # km/s, system-dependent
 }
+
+
+class STELLARHOSTS:
+    """Cleaned NASA Exoplanet Archive STELLARHOSTS table (one row per host).
+
+    Produced by src/data_prep/clean_stellarhosts.py. Exposes feature subsetting
+    by missingness threshold τ for the real-catalog analyses.
+    """
+
+    def __init__(self):
+        self.df              = pd.read_csv(STELLARHOSTS_CSV, comment="#")
+        self.all_features    = self.df.columns.to_list()
+        self.percent_missing = self.df.isna().mean().to_dict()
+
+    def get_missingness(self, col=None):
+        """Missing fraction of one column, or a dict of all columns."""
+        if col is not None:
+            return self.percent_missing[col]
+        return self.percent_missing
+
+    def feature_names(self, tau=0.7):
+        """Features with missing fraction ≤ τ. τ=0.50 gives 6 features; τ=0.70 gives 8."""
+        return [k for k, v in self.percent_missing.items() if v <= tau]
+
+    def X(self, tau=0.7):
+        """(N, P) matrix of the τ-included features, NaN where missing."""
+        return self.df[self.feature_names(tau)].to_numpy()
 
 
 def make_synthetic_population(n_stars=500, seed=42):

@@ -1,30 +1,70 @@
-% ============================================================
-% PAPER A — SWRF-Impute + RSHM (methods paper)
-% Venue: Astronomy and Computing. Goal: submitted by December 2026.
-% Sibling: stellarhost_pca.tex (Paper B, science application)
-%
-% SKELETON: headers, labels and source pointers. Secs 2-3 filled 2026-09-27.
-% "Source: Lxxx" = preprint.tex line numbers; "App Lxxx" = appendix_tables.tex,
-% as of the 2026-09-12 working tree. They go stale once preprint.tex is edited.
-% "NEW" = text that does not exist yet.
-% ============================================================
-\documentclass[preprint]{aastex631}
+%% ============================================================
+%% PAPER A — SWRF-Impute + RSHM (methods paper), Astronomy & Computing format.
+%% Content ported verbatim from paper/swrf_methods.tex (AASTeX) on 2026-10-25.
+%% Built on the elsarticle harvard template (elsarticle-template-harv.tex).
+%% ============================================================
+
+%% Use the option review to obtain double line spacing
+%% \documentclass[authoryear,preprint,review,12pt]{elsarticle}
+\documentclass[final,5p,times,twocolumn,authoryear]{elsarticle}
+
+%% The amssymb package provides various useful mathematical symbols
+\usepackage{amssymb}
 \usepackage{amsmath}
-\usepackage[table]{xcolor}   % cell coloring in appendix tables
+\usepackage[table]{xcolor}   % cell coloring in significance tables
 \usepackage{colortbl}        % \cellcolor support
 \usepackage{tikz}            % experiment roadmap (fig:roadmap)
 \usetikzlibrary{positioning,calc,arrows.meta}
+\usepackage[hidelinks]{hyperref}      % \autoref and \url (loaded by AASTeX in the original)
+
+%% The lineno packages adds line numbers. Start line numbering with
+%% \begin{linenumbers}, end it with \end{linenumbers}. Or switch it on
+%% for the whole article with \linenumbers.
+%% \usepackage{lineno}
+
+\journal{Astronomy $\&$ Computing}
 
 \begin{document}
+
+\begin{frontmatter}
+
 \title{Physics-Aware Imputation for Astrophysical Datasets with Structured Missingness}
-\author{Agastya Gaur}
-\affiliation{Department of Astronomy, University of Illinois Urbana Champaign, Urbana, IL 61801, USA}
-\author{Athol J. Kemball}
-\affiliation{Department of Astronomy, University of Illinois Urbana Champaign, Urbana, IL 61801, USA}
+
+\author[uiuc]{Agastya Gaur}
+\author[uiuc]{Athol J. Kemball}
+\affiliation[uiuc]{organization={Department of Astronomy, University of Illinois Urbana Champaign},
+            city={Urbana},
+            postcode={61801},
+            state={IL},
+            country={USA}}
 
 \begin{abstract}
-  Missing values in physical datasets are rarely random. Selection effects such as flux limits and detection thresholds structure the missingness in a way that biases any downstream analysis. We present SWRF-Impute, a stochastic imputation method for physical data that combines weighted random forests with known physical bounds. The bounds set the range of its initial values and truncate its stochastic draws, and independent chains are pooled into an ensemble of completed datasets that quantifies the uncertainty of each imputed value. We also introduce RSHM, a mask generator that reproduces the selection-driven missingness of the NASA Exoplanet Archive \textit{STELLARHOSTS} catalog. We benchmark SWRF-Impute against six imputation methods on a synthetic stellarhost population built from \textit{Gaia} DR3 stars, under three standard missingness mechanisms and RSHM. SWRF-Impute is found to be the most accurate method for structured missingness. It matches MICE, the leading general-purpose method, in recovering the covariance structure up to moderate missingness, and it is well calibrated under RSHM, although MICE is better calibrated at high missingness under the standard mechanisms. We recommend SWRF-Impute for imputing stellarhost catalogs, and expect its advantage to extend to other physical datasets with value-dependent missingness and known physical bounds.
+%% Text of abstract
+Missing values in physical datasets are rarely random. Selection effects such as flux limits and detection thresholds structure the missingness in a way that biases any downstream analysis. We present SWRF-Impute, a stochastic imputation method for physical data that combines weighted random forests with known physical bounds. The bounds set the range of its initial values and truncate its stochastic draws, and independent chains are pooled into an ensemble of completed datasets that quantifies the uncertainty of each imputed value. We also introduce RSHM, a mask generator that reproduces the selection-driven missingness of the NASA Exoplanet Archive \textit{STELLARHOSTS} catalog. We benchmark SWRF-Impute against six imputation methods on a synthetic stellarhost population built from \textit{Gaia} DR3 stars, under three standard missingness mechanisms and RSHM. SWRF-Impute is found to be the most accurate method for structured missingness. It matches MICE, the leading general-purpose method, in recovering the covariance structure up to moderate missingness, and it is well calibrated under RSHM, although MICE is better calibrated at high missingness under the standard mechanisms. We recommend SWRF-Impute for imputing stellarhost catalogs, and expect its advantage to extend to other physical datasets with value-dependent missingness and known physical bounds.
 \end{abstract}
+
+%%Graphical abstract
+%\begin{graphicalabstract}
+%\includegraphics{grabs}
+%\end{graphicalabstract}
+
+%%Research highlights
+%\begin{highlights}
+%\item Research highlight 1
+%\item Research highlight 2
+%\end{highlights}
+
+\begin{keyword}
+%% keywords here, in the form: keyword \sep keyword, up to a maximum of 6 keywords
+%% TODO: placeholder keywords, not in the AASTeX source. Replace before submission.
+Missing data \sep Imputation \sep Random forests \sep Selection effects \sep Exoplanet host stars \sep Principal component analysis
+\end{keyword}
+
+\end{frontmatter}
+
+%% \linenumbers
+
+%% main text
 
 % ============================================================
 \section{Introduction}
@@ -34,29 +74,29 @@
 \label{subsec:catalog-missingness}
 % Restructured 2026-10-04: (1) missingness and why imputation; (2) why physical data is MNAR;
 % (3) imputation history and limitations; (4) gap, SWRF, RSHM, validation.
-Since the first exoplanet discoveries \citep{wolszczanPlanetarySystemMillisecond1992,mayorJupitermassCompanionSolartype1995}, over 6,200 planets have been confirmed orbiting over 5,000 host stars (stellarhosts) \citep{nasaexoplanetarchiveConfirmedPlanetsTable2019}. The stellar parameters of these hosts are compiled in catalogs such as the NASA Exoplanet Archive \textit{STELLARHOSTS} table \citep{nasaexoplanetarchivePlanetarySystemsTable2026}, which are used for population-level studies of how exoplanet occurrence depends on the properties of the host stars \citep{udryStatisticalPropertiesExoplanets2007,winnOccurrenceArchitectureExoplanetary2015,zhuExoplanetStatisticsTheoretical2021a}.
+Since the first exoplanet discoveries \citep{wolszczanPlanetarySystemMillisecond1992,mayorJupitermassCompanionSolartype1995}, over 6,200 planets have been confirmed to date orbiting over 5,000 host stars \citep{nasaexoplanetarchiveConfirmedPlanetsTable2019}. The parameters of the host stars are compiled in catalogs such as the NASA Exoplanet Archive \textit{STELLARHOSTS} table \citep{nasaexoplanetarchivePlanetarySystemsTable2026}. Such catalogs are used for population-level studies of how exoplanet occurrence depends on the properties of the host stars \citep{udryStatisticalPropertiesExoplanets2007,winnOccurrenceArchitectureExoplanetary2015,zhuExoplanetStatisticsTheoretical2021a}.
 
-These catalogs are assembled from magnitude-limited surveys such as \textit{Kepler}, which preferentially detect and characterize luminous hosts and under-represent faint, low-mass dwarfs, a form of Malmquist bias \citep{gaidosOBJECTSKEPLERSMIRROR2012}. Observing time is also not allocated uniformly. Bright, photometrically stable hosts receive more spectroscopic follow-up and accumulate more measured parameters \citep{petiguraCaliforniaKeplerSurveyHighresolution2017}. The number of planets detected per host, however, favors smaller stars. Transit depth scales as $(R_p/R_\star)^2$ and radial-velocity reflex amplitude scales inversely with stellar mass, so small, low-mass hosts accumulate more \emph{detected} planets per star \citep{seagerUniqueSolutionPlanet2003,dressingOCCURRENCEPOTENTIALLYHABITABLE2015}, in addition to intrinsically hosting more small planets \citep{howardPLANETOCCURRENCE0252012,muldersStelLARMASSDEPENDENTDROPPLANET2015}. Planet counts and stellar parameters in the catalog are therefore linked by detectability as well as by true occurrence \citep{winnOccurrenceArchitectureExoplanetary2015}.
+The catalogs are assembled from magnitude-limited surveys such as \textit{Kepler} \textbf{[NEED CITATION AND LINK]}. Such surveys typically preferentially detect and characterize luminous hosts and under-represent faint, low-mass dwarfs, a form of Malmquist bias \citep{gaidosOBJECTSKEPLERSMIRROR2012}. Observing time is also not allocated uniformly. Bright, photometrically stable hosts receive more spectroscopic follow-up and accumulate more measured parameters \citep{petiguraCaliforniaKeplerSurveyHighresolution2017}. The number of planets detected per host, however, favors smaller stars. This is because transit depth scales as $(R_p/R_\star)^2$ and radial-velocity reflex amplitude scales inversely with stellar mass, so small, low-mass hosts accumulate more \emph{detected} planets per star \citep{seagerUniqueSolutionPlanet2003,dressingOCCURRENCEPOTENTIALLYHABITABLE2015}. In addition, smaller stars intrinsically host more small planets \citep{howardPLANETOCCURRENCE0252012,muldersStelLARMASSDEPENDENTDROPPLANET2015} because their lower mass and cooler temperatures allow for a closer habitable zone, making it easier for planets to form. Planet counts and stellar parameters in the catalog are therefore governed by detectability as well as by true occurrence \citep{winnOccurrenceArchitectureExoplanetary2015}.
 
-The same selection effects determine which stellar parameters are measured, and the catalog is heavily incomplete (\autoref{tab:nan_distribution}). Only 590 of its 5,008 hosts (12\%) have measure values for all seven stellar parameters used in this work. An analysis restricted to complete cases would discard 88\% of the catalog, and the hosts it keeps are a selected subset. Population-level analysis of such catalogs therefore needs imputation, which fills in the missing values from the observed ones, taking into account the selection effects that produced the missingness.
+The same selection effects determine which stellar parameters are measured in targeted follow-up observations, and the \textit{STELLARHOST} catalog is heavily incomplete (\autoref{tab:nan_distribution}) in stellar host parameters. Only 590 of its 5,008 hosts (12\%) have measured values for all seven stellar parameters used in this work. An analysis restricted to complete cases would discard 88\% of the catalog. Population-level analysis of such catalogs therefore benefits from imputation \citep{lalandeEstimatingExoplanetMass2024} \textbf{[More imputation paper cites needed]}. This technique can fill missing values, taking into account selection effects.
 
-This work is restricted to stellar parameters. Including planetary parameters would conflate two distinct observational biases: stellar characterization bias (which parameters are measured for a detected host) and planet detection bias (which planets are found around which stars). The imputation of planetary parameters from the same archive is addressed by \citet{lalandeEstimatingExoplanetMass2024}, and the present work provides a complementary stellar-side methodology.
+This work is restricted to stellar parameters. Including planetary parameters would confound two distinct observational biases: stellar characterization bias (which parameters are measured for a detected host) and planet detection bias (which planets are found around which stars). The imputation of planetary parameters from the same archive is addressed by \citet{lalandeEstimatingExoplanetMass2024}, and the present work provides a complementary methodology for imputation of stellar host parameters.
 
 \subsection{Missingness Mechanisms}
 \label{subsec:mechanisms-background}
-A dataset can be thought of as a fully observed ground truth that is obscured by missingness. The missingness patterns can be classified into three distinct \emph{missingness mechanisms}: Missing Completely at Random (MCAR), Missing at Random (MAR), and Missing Not at Random (MNAR) \citep{rubinInferenceMissingData1976,littleBayesMultipleImputation2002}. The mechanism determines both the validity of downstream analyses and how hard the underlying structure is to recover.
+The missingness patterns in datasets can be classified by three distinct \emph{missingness mechanisms}: Missing Completely at Random (MCAR), Missing at Random (MAR), and Missing Not at Random (MNAR) \citep{rubinInferenceMissingData1976,littleBayesMultipleImputation2002}. The mechanism influences both the validity of downstream analyses and how difficult the underlying structure is to recover.
 
-Under MCAR, values are omitted independently of all data, so the observed values remain an unbiased sample of the ground truth. Standard analyses stay valid, though less efficient \citep{rubinInferenceMissingData1976,littleBayesMultipleImputation2002}. Under MAR, missingness depends only on observed values. It can distort the covariance of the observed data, but it can be modeled from the observed data \citep{rubinInferenceMissingData1976,buurenMiceMultivariateImputation2011}.
+Under MCAR, values are omitted independently of the parent distribution of the data, so the observed values remain an unbiased sample of the ground truth. Standard analyses remain valid, though less efficient \citep{rubinInferenceMissingData1976,littleBayesMultipleImputation2002}. Under MAR, missingness depends only on the observed data. It can distort the covariance of the observed data, but it can be modeled from the observed data \citep{rubinInferenceMissingData1976,buurenMiceMultivariateImputation2011}. A hypothetical stellar dataset with only luminosity data missing would be MAR, since it can be modelled from observed temperature and radius data.
 
 Under MNAR, missingness depends on the unobserved values themselves. The mechanism cannot be inferred from the observed data, so the observed covariance and parameter estimates are biased, and recovering the underlying distribution requires strong assumptions or external information \citep{rubinInferenceMissingData1976,littleBayesMultipleImputation2002,pereiraImputationDataMissing2024}.
 
-In observational data, missingness is often driven by selection effects, as described in \autoref{subsec:catalog-missingness}, which make it MNAR. Missingness in such datasets is often a textbook MNAR case where the missing values lie in the tails of the observed distribution, beyond the range the observed data cover \citep{littleBayesMultipleImputation2002}.
+In observational data, missingness is often driven by selection effects, as described in \autoref{subsec:catalog-missingness}, which is of type MNAR. Missingness in such datasets is often a textbook MNAR case where the missing values lie in the tails of the observed distribution, beyond the range the observed data cover \citep{littleBayesMultipleImputation2002}. The \textit{STELLARHOSTS} dataset is MNAR because  data are sparse beyond the observed threshold, and the missingness is driven by selection effects as described in \autoref{subsec:catalog-missingness}.
 
 \subsection{Imputation and Its Limitations}
 \label{subsec:related_work}
-Working only with complete-case analysis is biased under MNAR and discards data \citep{rubinInferenceMissingData1976,littleBayesMultipleImputation2002}, so the need for imputation is apparent. The EM algorithm \citep{dempsterMaximumLikelihoodIncomplete1977} gave a general approach to incomplete data, iterating between estimating the missing values and the model parameters. Multiple imputation \citep{rubinMultipleImputationNonresponse1987} then replaced each missing value with several plausible draws. Analyses run on each completed dataset are pooled with Rubin's rules, so the uncertainty of the imputation carries into the results.
+In datasets incomplete under MNAR, analysis using only the incomplete subset is biased and also discards data \citep{rubinInferenceMissingData1976,littleBayesMultipleImputation2002}. The potential benifit of imputation here is apparent. The EM algorithm \citep{dempsterMaximumLikelihoodIncomplete1977} provided an early general approach to incomplete data, iterating between estimating the missing values using a model, then updating the model to maximize the expected likelihood. A new family, Multiple imputation \citep{rubinMultipleImputationNonresponse1987} was subsequently used. This replaces a single missing value prediction with several plausible draws from multiple datasets. With multiple imputation methods, analyses run on each completed dataset are pooled using Rubin's rules \autoref{subsec:swrf-rubin}, so the uncertainty of the imputation carries into the results.
 
-General-purpose imputers followed. KNN imputation fills a missing value with the mean of the most similar rows \citep{troyanskayaMissingValueEstimation2001}. Multiple Imputation by Chained Equations (MICE) imputes each feature in turn from the others and produces a multiple-imputation ensemble \citep{buurenMiceMultivariateImputation2011}. \citet{pereiraImputationDataMissing2024} compared imputation methods under MNAR and found MICE to be a strong general choice when no specially designed method is available. MissForest replaces the regressions of chained imputation with random forests \citep{stekhovenMissForestnonparametricMissingValue2012}.
+General-purpose imputers followed. KNN imputation fills a missing value with the mean of the most similar rows by cluster analysis \citep{troyanskayaMissingValueEstimation2001}. Multiple Imputation by Chained Equations (MICE), iterates through each feature in the data while imputing, and produces a multiple-imputation ensemble \citep{buurenMiceMultivariateImputation2011}. \citet{pereiraImputationDataMissing2024} compared imputation methods under MNAR and found MICE to be a strong general choice when no specially designed method is available. MissForest replaces the regressions of chained imputation with random forests \citep{stekhovenMissForestnonparametricMissingValue2012}.
 
 Some imputation methods focused on the general covariance structure of a catalog rather than exact cell-by-cell estimates. Probabilistic PCA treats missing entries as latent variables \citep{ilinPracticalApproachesPrincipal2010}, and EM-based and regularized iterative PCA are implemented in the \texttt{missMDA} package, which also offers multiple imputation for PCA \citep{josseMissMDAPackageHandling2016}. Though these methods were a step forward in analyzing covariance of datasets with missingness, their point estimates of the components overfit when data are sparse, and capturing their uncertainty requires a Bayesian treatment \citep{ilinPracticalApproachesPrincipal2010}. They are also specific to PCA, rather than producing completed datasets for general analysis.
 
@@ -89,7 +129,7 @@ This paper makes three contributions:
 \label{subsec:roadmap}
 % NEW (Kemball directive 1).
 
-\begin{figure}[t]
+\begin{figure*}[t]
   \centering
   \begin{tikzpicture}[
       font=\small,
@@ -130,7 +170,7 @@ This paper makes three contributions:
   \end{tikzpicture}
   \caption{Experiment roadmap. The real catalog calibrates RSHM and is not imputed. The synthetic population, built from whole \textit{Gaia} DR3 stars, is masked, imputed by seven methods, and scored against its own fully observed values. Section numbers refer to this paper.}
   \label{fig:roadmap}
-\end{figure}
+\end{figure*}
 
 \autoref{fig:roadmap} summarizes this paper. Two datasets are used and a synthetic dataset is generated (\autoref{sec:data}). The methodology for SWRF (\autoref{sec:swrf}) and RSHM (\autoref{sec:rshm}) are covered. The methodology covers four missingness mechanisms at six missingness fractions, with 30 independent mask realizations per setting (\autoref{sec:validation}). Each completed matrix is scored against the ground truth on RMSE, eigenvalue-spectrum distance (EigL2), and IQR coverage. Results are reported in \autoref{sec:results} and interpreted in \autoref{sec:discussion}.
 
@@ -192,7 +232,7 @@ We use a single partition of the bulk-download release\footnote{\url{https://cdn
 
 \autoref{tab:gaia_columns} lists the \textit{Gaia} columns matched to a stellar parameter from the \textit{STELLARHOSTS} catalog. $\mathrm{[Fe/H]}$ metallicity was derived as $\mathrm{[Fe/H]} = \mathrm{[Fe/M]} + \mathrm{[M/H]}$ from the GSP-Spec abundances, and luminosity is converted to $\log_{10}(L/L_\odot)$. Only stars with all seven parameters measured are kept for analysis, which leaves a pool of 1,133 fully characterized stars.
 
-\begin{table}
+\begin{table*}
   \centering
   \begin{tabular}{lllr}
     \hline
@@ -211,7 +251,7 @@ We use a single partition of the bulk-download release\footnote{\url{https://cdn
   \end{tabular}
   \caption{\textit{Gaia} DR3 columns used for the synthetic population. \textbf{Values} is the number of non-missing entries in the partition used. The last row is the number of stars with every parameter measured, which is the pool the synthetic population is drawn from.}
   \label{tab:gaia_columns}
-\end{table}
+\end{table*}
 
 \subsection{Synthetic Stellarhost Population}
 \label{subsec:synthetic-population}
@@ -749,9 +789,9 @@ On a synthetic stellarhost population built from \textit{Gaia} DR3 stars, SWRF-I
 
 SWRF-Impute is therefore the recommended imputer for stellarhost catalogs, and we expect it to carry over to other physical datasets with value-dependent missingness and known bounds. Testing that expectation on other domains, and an ablation that separates the contributions of its components, are the next steps.
 
-% ============================================================
-\bibliography{ref}
 
+%% The Appendices part is started with the command \appendix;
+%% appendix sections are then done as normal sections
 \appendix
 
 \section{STELLARHOSTS Catalog Cleaning}
@@ -856,4 +896,9 @@ is the component of $\mathbf{s}$ that points back toward the population spectrum
 \end{figure*}
 
 
+\bibliographystyle{elsarticle-harv}
+\bibliography{ref}
+
 \end{document}
+
+\endinput

@@ -2,7 +2,7 @@
 STELLARHOSTS PCA with MICE imputation — parallel to stellarhost_PCA.py but
 replacing SWRF with canonical MICE (statsmodels, OLS + PMM, k_pmm=20).
 
-Runs across all five τ levels and writes output/pca/{tau}_mice.txt.
+Runs across all five τ levels and writes paper_c/output/pca/{tau}_mice.txt.
 
 Workflow per τ:
   1. Load cleaned STELLARHOSTS catalog at the chosen τ.
@@ -12,7 +12,7 @@ Workflow per τ:
   4. Standardize the incomplete matrix with NaN-aware z-scoring, run
      MICE (5 chains × 4 post-burn-in snapshots = 20 imputations),
      un-standardize the ensemble, then Rubin-pool PCA across imputations.
-  5. Write report to output/pca/{tau}_mice.txt.
+  5. Write report to paper_c/output/pca/{tau}_mice.txt.
 
 MICE config (matches validation exactly):
   5 chains, 10 burn-in Gibbs cycles, 1-cycle thinning → 4 snapshots/chain.
@@ -25,8 +25,8 @@ import numpy as np
 import pandas as pd
 from statsmodels.imputation import mice as smm
 
-import paper_b.pca as PCA
-from paper_b.datamatrix import STELLARHOSTS
+import paper_c.pca as PCA
+from src.data import STELLARHOSTS
 
 # ---- Hyperparameters ----
 TAU_VALUES     = [0.40, 0.50, 0.60, 0.70, 0.80]
@@ -226,7 +226,7 @@ for TAU in TAU_VALUES:
     out.append(f"\n{_rule(double=True)}\n")
 
     report   = '\n'.join(out)
-    out_dir  = "output/pca"
+    out_dir  = "paper_c/output/pca"
     out_path = os.path.join(out_dir, f"{TAU:.2f}_mice.txt")
     os.makedirs(out_dir, exist_ok=True)
     with open(out_path, 'w') as fh:

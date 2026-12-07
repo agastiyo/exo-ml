@@ -13,8 +13,8 @@ METRICS = {
 }
 SHORT_NAMES = {"SWRF-Impute": "SWRF", "kNNxKDE": r"kNN$\times$KDE"}
 ALPHA = 0.05
-RESULTS_DIR = "results"
-TABLE_DIR = "paper/tables"
+RESULTS_DIR = "paper_a/results"
+TABLE_DIR = "paper_a/tables"
 
 
 def holm(p_values):
@@ -57,7 +57,7 @@ def run_tests(scores):
     """Winner-versus-runner-up tests for every metric, mechanism and fraction, Holm-corrected per metric.
 
     Args:
-        scores (pd.DataFrame): results/scores.csv as a DataFrame.
+        scores (pd.DataFrame): paper_a/results/scores.csv as a DataFrame.
 
     Returns:
         pd.DataFrame: One row per metric, mechanism and fraction with the test
@@ -92,7 +92,7 @@ def latex_table(tests, metric):
     name = METRICS[metric][0]
     sub = tests[tests["metric"] == metric]
     props = sorted(sub["p_miss"].unique())
-    lines = [r"\begin{table}[h!]", r"  \centering", r"  \small",
+    lines = [r"\begin{table*}", r"  \centering", r"  \small",
              r"  \begin{tabular}{l" + "c" * len(props) + "}", r"    \hline",
              r"    \textbf{Mechanism} & " + " & ".join(f"${p:.1f}$" for p in props) + r" \\", r"    \hline"]
     for mechanism in MECHANISMS:
@@ -107,12 +107,12 @@ def latex_table(tests, metric):
               rf"  \caption{{Method with the {criterion} in each mechanism--fraction cell. "
               r"Green cells mark a significant win over the runner-up (paired $t$-test over the 30 shared "
               rf"realizations, Holm--Bonferroni corrected across the 24 cells, $\alpha = {ALPHA}$).}}",
-              rf"  \label{{tab:significance-{metric.replace('_', '-')}}}", r"\end{table}", ""]
+              rf"  \label{{tab:significance-{metric.replace('_', '-')}}}", r"\end{table*}", ""]
     return "\n".join(lines)
 
 
 def main(results_dir=RESULTS_DIR, table_dir=TABLE_DIR):
-    """Write results/significance.csv and one LaTeX table per metric.
+    """Write paper_a/results/significance.csv and one LaTeX table per metric.
 
     Args:
         results_dir (str): Folder holding scores.csv.

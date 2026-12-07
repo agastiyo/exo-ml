@@ -8,7 +8,7 @@ import pandas as pd
 
 MECHANISMS = ["MCAR", "MAR", "MNAR", "RSHM"]
 METRICS = ["rmse", "eig_l2", "iqr_coverage"]
-OUT_DIR = "results"
+OUT_DIR = "paper_a/results"
 
 
 def load_scores(run_dir):
